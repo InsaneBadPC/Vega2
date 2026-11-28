@@ -1,0 +1,149 @@
+# Model-agnostická konfigurace pro Vega2 (Vega + paměť + skilly)
+# Přepnutí modelu probíhá pouze úpravou tohoto souboru (nebo ~/.agent/config/models.yaml),
+# bez zásahu do aplikačního kódu.
+
+version: 1
+
+roles:
+  chat:
+    primary: gemini-4-hydrogen
+    fallbacks:
+      - free-cloud-openai
+      - free-cloud-qwen-coder
+      - free-cloud-llama
+      - gemini-4-neon
+      - local-vega-offline
+  extractor:
+    primary: gemini-3.1-flash-lite
+    fallbacks:
+      - free-cloud-openai
+      - gemini-4-hydrogen
+      - local-heuristic-extractor
+  curator:
+    primary: gemini-4-hydrogen
+    fallbacks:
+      - free-cloud-openai
+      - gemini-4-neon
+      - local-heuristic-curator
+
+profiles:
+  gemini-4-hydrogen:
+    provider: gemini
+    model_id: gemini-4-hydrogen
+    label: "Gemini 4 Hydrogen (Rychlý chat)"
+    context_budget: 32000
+    skill_cap: 1
+    max_tools: 24
+    caching: true
+    structured_output: true
+    thinking_level: LOW
+
+  gemini-4-neon:
+    provider: gemini
+    model_id: gemini-4-neon
+    label: "Gemini 4 Neon (Hluboké uvažování)"
+    context_budget: 64000
+    skill_cap: 1
+    max_tools: 24
+    caching: true
+    structured_output: true
+    thinking_level: LOW
+
+  gemini-3.1-flash-lite:
+    provider: gemini
+    model_id: gemini-3.1-flash-lite
+    label: "Gemini 3.1 Flash Lite (Ekonomický extraktor)"
+    context_budget: 16000
+    skill_cap: 1
+    max_tools: 8
+    caching: true
+    structured_output: true
+    thinking_level: MINIMAL
+
+  free-cloud-openai:
+    provider: free-cloud
+    model_id: free-cloud-openai
+    label: "GPT-4o Mini · Free Cloud LLM (Bez klíče)"
+    context_budget: 32000
+    skill_cap: 1
+    max_tools: 16
+    caching: false
+    structured_output: true
+    thinking_level: NONE
+
+  free-cloud-qwen-coder:
+    provider: free-cloud
+    model_id: free-cloud-qwen-coder
+    label: "Qwen 2.5 Coder 32B · Free Cloud LLM"
+    context_budget: 32000
+    skill_cap: 1
+    max_tools: 16
+    caching: false
+    structured_output: true
+    thinking_level: NONE
+
+  free-cloud-llama:
+    provider: free-cloud
+    model_id: free-cloud-llama
+    label: "Llama 3.3 70B · Free Cloud LLM"
+    context_budget: 32000
+    skill_cap: 1
+    max_tools: 16
+    caching: false
+    structured_output: true
+    thinking_level: NONE
+
+  free-cloud-mistral:
+    provider: free-cloud
+    model_id: free-cloud-mistral
+    label: "Mistral Small 3 · Free Cloud LLM"
+    context_budget: 24000
+    skill_cap: 1
+    max_tools: 14
+    caching: false
+    structured_output: true
+    thinking_level: NONE
+
+  free-cloud-deepseek:
+    provider: free-cloud
+    model_id: free-cloud-deepseek
+    label: "DeepSeek V3 / R1 · Free Cloud LLM"
+    context_budget: 32000
+    skill_cap: 1
+    max_tools: 16
+    caching: false
+    structured_output: true
+    thinking_level: NONE
+
+  local-vega-offline:
+    provider: local
+    model_id: local-vega-offline
+    label: "Vega Offline (Lokální NLP)"
+    context_budget: 8000
+    skill_cap: 1
+    max_tools: 16
+    caching: false
+    structured_output: false
+    thinking_level: NONE
+
+  local-heuristic-extractor:
+    provider: local
+    model_id: local-heuristic-extractor
+    label: "Deterministický lokální extraktor"
+    context_budget: 4000
+    skill_cap: 1
+    max_tools: 0
+    caching: false
+    structured_output: true
+    thinking_level: NONE
+
+  local-heuristic-curator:
+    provider: local
+    model_id: local-heuristic-curator
+    label: "Deterministický lokální kurátor skillů"
+    context_budget: 4000
+    skill_cap: 1
+    max_tools: 0
+    caching: false
+    structured_output: true
+    thinking_level: NONE

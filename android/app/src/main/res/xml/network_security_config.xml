@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Vega normally talks to a backend running in Termux on the same device
+  (http://127.0.0.1:3000) or to another machine on the user's LAN.
+  Those are plain HTTP, so cleartext must be permitted for them; the WebView
+  itself keeps the https://localhost origin (server.cleartext=false) and all
+  API traffic goes through the native Capacitor HTTP layer.
+  Trust anchors stay on the system store only.
+
+  Android cannot express CIDR ranges in this file, and the backend URL is
+  user-configurable (a PC on the LAN may be 192.168.x.x / 10.x.x.x), so
+  cleartext is enabled in the base config. UI warns when a non-loopback http
+  URL is used. Use https (or a tunnel) when the network is untrusted.
+-->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="true">
+        <trust-anchors>
+            <certificates src="system" />
+        </trust-anchors>
+    </base-config>
+    <domain-config cleartextTrafficPermitted="true">
+        <domain includeSubdomains="true">localhost</domain>
+        <domain includeSubdomains="true">127.0.0.1</domain>
+        <domain includeSubdomains="true">10.0.2.2</domain>
+        <domain includeSubdomains="true">local</domain>
+    </domain-config>
+</network-security-config>

@@ -1,0 +1,146 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Pillar 1 & Phase 4.1: Global Safety Net (Default Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Phase 3: Hardened Global Helpers
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    // Pillar 2: Validation Blueprint for WorkspaceFile (synchronized with firebase-blueprint.json)
+    function isValidWorkspaceFile(data) {
+      return data.keys().hasAll(['ownerId', 'path', 'content', 'driveFileId', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'path', 'content', 'driveFileId', 'createdAt', 'updatedAt'])
+        && data.ownerId is string
+        && data.ownerId.size() >= 1
+        && data.ownerId.size() <= 128
+        && data.ownerId.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.ownerId == request.auth.uid
+        && data.path is string
+        && data.path.size() >= 1
+        && data.path.size() <= 240
+        && data.content is string
+        && data.content.size() <= 200000
+        && data.driveFileId is string
+        && data.driveFileId.size() <= 128
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // Pillar 2: Validation Blueprint for BoardroomRun (synchronized with firebase-blueprint.json)
+    function isValidBoardroomRun(data) {
+      return data.keys().hasAll(['ownerId', 'title', 'projectCwd', 'activeTask', 'phase', 'checkpointId', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'title', 'projectCwd', 'activeTask', 'phase', 'checkpointId', 'createdAt', 'updatedAt'])
+        && data.ownerId is string
+        && data.ownerId.size() >= 1
+        && data.ownerId.size() <= 128
+        && data.ownerId.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.ownerId == request.auth.uid
+        && data.title is string
+        && data.title.size() >= 1
+        && data.title.size() <= 160
+        && data.projectCwd is string
+        && data.projectCwd.size() >= 1
+        && data.projectCwd.size() <= 240
+        && data.activeTask is string
+        && data.activeTask.size() >= 1
+        && data.activeTask.size() <= 2000
+        && data.phase is string
+        && data.phase.size() >= 1
+        && data.phase.size() <= 32
+        && data.phase in ['IDLE', 'PLANNER', 'EXECUTOR', 'AWAITING_PERMISSION', 'CRITIC', 'CHECKPOINT', 'COMPLETED', 'FAILED']
+        && data.checkpointId is string
+        && data.checkpointId.size() <= 128
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // Collection 1: /users/{userId}/workspaceFiles/{fileId}
+    match /users/{userId}/workspaceFiles/{fileId} {
+      allow get: if isOwner(userId) && isValidId(userId) && isValidId(fileId) && existing().ownerId == request.auth.uid;
+      allow list: if isOwner(userId) && existing().ownerId == request.auth.uid;
+
+      allow create: if isVerifiedUser()
+        && isOwner(userId)
+        && isValidId(userId)
+        && isValidId(fileId)
+        && isValidWorkspaceFile(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isVerifiedUser()
+        && isOwner(userId)
+        && isValidId(userId)
+        && isValidId(fileId)
+        && isValidWorkspaceFile(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          incoming().diff(existing()).affectedKeys().hasOnly(['path', 'content', 'driveFileId', 'updatedAt'])
+        );
+
+      allow delete: if isVerifiedUser()
+        && isOwner(userId)
+        && isValidId(userId)
+        && isValidId(fileId)
+        && existing().ownerId == request.auth.uid;
+    }
+
+    // Collection 2: /users/{userId}/boardrooms/{roomId}
+    match /users/{userId}/boardrooms/{roomId} {
+      allow get: if isOwner(userId) && isValidId(userId) && isValidId(roomId) && existing().ownerId == request.auth.uid;
+      allow list: if isOwner(userId) && existing().ownerId == request.auth.uid;
+
+      allow create: if isVerifiedUser()
+        && isOwner(userId)
+        && isValidId(userId)
+        && isValidId(roomId)
+        && isValidBoardroomRun(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isVerifiedUser()
+        && isOwner(userId)
+        && isValidId(userId)
+        && isValidId(roomId)
+        && isValidBoardroomRun(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          incoming().diff(existing()).affectedKeys().hasOnly(['title', 'projectCwd', 'activeTask', 'phase', 'checkpointId', 'updatedAt'])
+        );
+
+      allow delete: if isVerifiedUser()
+        && isOwner(userId)
+        && isValidId(userId)
+        && isValidId(roomId)
+        && existing().ownerId == request.auth.uid;
+    }
+  }
+}

@@ -1,0 +1,43 @@
+node_modules/
+dist/
+build/
+.manus-logs/
+.env
+.env.*
+*.crt
+*.pem
+*.key
+cookies/
+cookies*.txt
+cookies.json
+client_secret*.json
+google-services.json
+.DS_Store
+*.log
+Githubtoken.txt
+githubtoken.txt
+Správa API Klíčů*.pdf
+*.pdf
+.playwright-cli/
+.agent/
+.agent-data/
+*.db
+*.db-shm
+*.db-wal
+AQ.*
+
+# Release signing material must live in GitHub Secrets, never in the repo.
+android/*.keystore
+android/*.keystore.b64
+android/*.jks
+# Vega2 - lokalni artefakty, ktere do repa nepatri
+_design/
+_audit/
+_secrets/
+*.keystore
+*.keystore.b64
+dist-apk/
+.zwork/
+
+# Vlastni ikonovy generator (reprodukovatelny) zustava v repu:
+!tools/icon/make_icon.py

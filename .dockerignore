@@ -1,0 +1,9 @@
+node_modules
+dist
+.git
+.playwright-cli
+release-artifacts
+_native_overlay
+*.log
+.env
+.env.local

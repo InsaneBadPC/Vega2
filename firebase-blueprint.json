@@ -1,0 +1,131 @@
+{
+  "entities": {
+    "WorkspaceFile": {
+      "title": "WorkspaceFile",
+      "description": "Cloud-synced project file stored in Firestore and synchronized with Google Drive.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the file owner.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "path": {
+          "type": "string",
+          "description": "Relative project path of the file.",
+          "minLength": 1,
+          "maxLength": 240
+        },
+        "content": {
+          "type": "string",
+          "description": "UTF-8 source content of the file.",
+          "minLength": 0,
+          "maxLength": 200000
+        },
+        "driveFileId": {
+          "type": "string",
+          "description": "Associated Google Drive file ID if synced to Google Drive.",
+          "minLength": 0,
+          "maxLength": 128
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server update timestamp."
+        }
+      },
+      "required": ["ownerId", "path", "content", "driveFileId", "createdAt", "updatedAt"]
+    },
+    "BoardroomRun": {
+      "title": "BoardroomRun",
+      "description": "Persistent Agent OS Boardroom session state and checkpoint record.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the boardroom owner.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "title": {
+          "type": "string",
+          "description": "Human-readable boardroom title.",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "projectCwd": {
+          "type": "string",
+          "description": "Project working directory path.",
+          "minLength": 1,
+          "maxLength": 240
+        },
+        "activeTask": {
+          "type": "string",
+          "description": "Current collaborative task prompt.",
+          "minLength": 1,
+          "maxLength": 2000
+        },
+        "phase": {
+          "type": "string",
+          "description": "Current Agent OS State Machine phase.",
+          "enum": [
+            "IDLE",
+            "PLANNER",
+            "EXECUTOR",
+            "AWAITING_PERMISSION",
+            "CRITIC",
+            "CHECKPOINT",
+            "COMPLETED",
+            "FAILED"
+          ],
+          "minLength": 1,
+          "maxLength": 32
+        },
+        "checkpointId": {
+          "type": "string",
+          "description": "Latest checkpoint hash identifier.",
+          "minLength": 0,
+          "maxLength": 128
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server update timestamp."
+        }
+      },
+      "required": [
+        "ownerId",
+        "title",
+        "projectCwd",
+        "activeTask",
+        "phase",
+        "checkpointId",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/workspaceFiles/{fileId}": {
+      "schema": "WorkspaceFile",
+      "description": "User-owned workspace files synced between the VR cockpit, Firestore, and Google Drive."
+    },
+    "/users/{userId}/boardrooms/{roomId}": {
+      "schema": "BoardroomRun",
+      "description": "User-owned Agent OS Boardroom runs and checkpoints."
+    }
+  }
+}

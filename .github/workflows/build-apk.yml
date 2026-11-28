@@ -1,0 +1,169 @@
+name: Build APK (Vega2)
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      release:
+        description: "Vytvořit GitHub Release s APK"
+        type: boolean
+        default: true
+
+permissions:
+  contents: write
+
+concurrency:
+  group: apk-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  NODE_VERSION: "22"
+  JAVA_VERSION: "21"
+  ANDROID_HOME: /usr/local/lib/android/sdk
+  ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
+
+jobs:
+  build:
+    name: Build, test & sign APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: ${{ env.JAVA_VERSION }}
+
+      - name: Setup Android SDK
+        run: |
+          set -euo pipefail
+          export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools:$PATH"
+          if [ ! -d "$ANDROID_HOME/cmdline-tools/latest" ]; then
+            mkdir -p "$ANDROID_HOME/cmdline-tools"
+            curl -sSLo /tmp/cmdline-tools.zip https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip
+            unzip -q /tmp/cmdline-tools.zip -d "$ANDROID_HOME/cmdline-tools"
+            mv "$ANDROID_HOME/cmdline-tools/cmdline-tools" "$ANDROID_HOME/cmdline-tools/latest"
+          fi
+          yes | sdkmanager --licenses > /dev/null 2>&1 || true
+          sdkmanager --install "platform-tools" "platforms;android-36" "build-tools;36.0.0" > /dev/null
+
+      - name: Gradle cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-${{ runner.os }}-${{ hashFiles('android/**/*.gradle', 'android/gradle/wrapper/gradle-wrapper.properties') }}
+          restore-keys: gradle-${{ runner.os }}-
+
+      - name: Install dependencies
+        run: npm ci --no-audit --no-fund
+
+      - name: Typecheck & unit tests
+        run: |
+          set -o pipefail
+          npm run lint
+          TEST_FILES=$(find src -name "*.test.ts" -type f | sort)
+          echo "Test files: $(echo "$TEST_FILES" | wc -l)"
+          npx tsx --test $TEST_FILES
+
+      - name: Stamp version from run number
+        run: |
+          set -euo pipefail
+          BUILD="${{ github.run_number }}"
+          VERSION="2.0.${BUILD}"
+          CODE=$(( 200000 + BUILD ))
+          sed -i -E "s/export const APP_VERSION = \"[^\"]+\";/export const APP_VERSION = \"${VERSION}\";/" src/lib/apkUpdater.ts
+          sed -i -E "s|export const DEFAULT_GITHUB_REPO = \"[^\"]+\";|export const DEFAULT_GITHUB_REPO = \"${{ github.repository }}\";|" src/lib/apkUpdater.ts
+          sed -i -E "s/versionCode [0-9]+/versionCode ${CODE}/" android/app/build.gradle
+          sed -i -E "s/versionName \"[^\"]+\"/versionName \"${VERSION}\"/" android/app/build.gradle
+          echo "VERSION=${VERSION}" >> "$GITHUB_ENV"
+          echo "VERSION_CODE=${CODE}" >> "$GITHUB_ENV"
+          grep -E "APP_VERSION|DEFAULT_GITHUB_REPO" src/lib/apkUpdater.ts
+          grep -E "versionCode|versionName" android/app/build.gradle
+
+      - name: Build web bundle & sync native project
+        run: |
+          npm run build
+          npx cap sync android
+
+      - name: Prepare signing keystore
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+        run: |
+          set -euo pipefail
+          if [ -z "${ANDROID_KEYSTORE_BASE64:-}" ]; then
+            echo "::error::Chybí secret ANDROID_KEYSTORE_BASE64 — bez něj nelze podepsat release APK."
+            exit 1
+          fi
+          mkdir -p "$HOME/.android"
+          echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$HOME/.android/release.keystore"
+          chmod 600 "$HOME/.android/release.keystore"
+          export ANDROID_KEYSTORE_PATH="$HOME/.android/release.keystore"
+          echo "ANDROID_KEYSTORE_PATH=$ANDROID_KEYSTORE_PATH" >> "$GITHUB_ENV"
+          keytool -list -keystore "$ANDROID_KEYSTORE_PATH" -storepass "$ANDROID_KEYSTORE_PASSWORD" | tail -3
+
+      - name: Assemble release APK
+        working-directory: android
+        env:
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+        run: |
+          set -euo pipefail
+          chmod +x gradlew
+          ./gradlew assembleRelease --no-daemon --stacktrace
+
+      - name: Verify & rename APK
+        run: |
+          set -euo pipefail
+          APK="android/app/build/outputs/apk/release/app-release.apk"
+          ls -lh "$APK"
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose --print-certs "$APK" | head -20
+          mkdir -p dist-apk
+          cp "$APK" "dist-apk/vega2-${VERSION}.apk"
+          sha256sum "dist-apk/vega2-${VERSION}.apk" | tee "dist-apk/vega2-${VERSION}.apk.sha256"
+          ls -lh dist-apk
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: vega2-apk-${{ env.VERSION }}
+          path: dist-apk/*
+          retention-days: 30
+
+      - name: Publish GitHub Release
+        if: github.event_name != 'pull_request' && (github.event_name == 'push' || inputs.release)
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ env.VERSION }}
+          name: Vega2 v${{ env.VERSION }}
+          body: |
+            Automatické sestavení Android APK z commitu `${{ github.sha }}`.
+
+            - **Aplikace:** Vega2 (balíček `cz.insanebadpc.vega2`)
+            - **Verze:** `${{ env.VERSION }}` (versionCode `${{ env.VERSION_CODE }}`)
+            - **Podpis:** release keystore z GitHub Secrets (OTA aktualizace fungují napříč buildy)
+            - **Stažení:** `vega2-${{ env.VERSION }}.apk` níže
+
+            Aplikace si novou verzi najde sama v Nastavení → Android APK → Zkontrolovat aktualizace.
+          files: dist-apk/*
+          generate_release_notes: true
+          fail_on_unmatched_files: true

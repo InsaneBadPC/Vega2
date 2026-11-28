@@ -1,0 +1,6 @@
+{
+  "name": "Vega2",
+  "description": "3D VR AI agent cockpit with built-in Vega voice and chat AI assistant, stereoscopic VR Box L|R mode, gyroscope head-tracking, and Termux Android APK integration.",
+  "requestFramePermissions": ["camera", "microphone"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
