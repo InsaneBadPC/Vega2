@@ -222,6 +222,7 @@ export class StereoLensRenderer {
   private zoom = 1;
   private cameraLeft = new THREE.PerspectiveCamera();
   private cameraRight = new THREE.PerspectiveCamera();
+  private failed = false;
 
   constructor(renderer: THREE.WebGLRenderer, options: StereoLensRendererOptions = {}) {
     this.renderer = renderer;
@@ -283,6 +284,7 @@ export class StereoLensRenderer {
   /** Celkové měřítko obrazu (1 = bez změny); uživatelská kalibrace. */
   setZoom(zoom: number): void {
     this.zoom = Math.min(1.2, Math.max(0.8, Number.isFinite(zoom) ? zoom : 1));
+    this.material.uniforms.uZoom.value = this.zoom;
   }
 
   /** Vertikální FOV kamery pro jedno oko vzhledem k poměru půlky. */
@@ -292,6 +294,23 @@ export class StereoLensRenderer {
   }
 
   render(scene: THREE.Scene, camera: THREE.PerspectiveCamera): void {
+    if (this.failed) {
+      this.renderer.render(scene, camera);
+      return;
+    }
+    try {
+      this.renderStereo(scene, camera);
+    } catch (err) {
+      // Kdyby ovladač warp shader nezkompiloval, nesmí zůstat černá obrazovka.
+      this.failed = true;
+      console.warn("[Vega2] Stereo warp selhal, přepínám na mono render:", err);
+      this.renderer.setScissorTest(false);
+      this.renderer.setRenderTarget(null);
+      this.renderer.render(scene, camera);
+    }
+  }
+
+  private renderStereo(scene: THREE.Scene, camera: THREE.PerspectiveCamera): void {
     if (!this.targetLeft || !this.targetRight) {
       this.setSize(this.width, this.height);
       if (!this.targetLeft || !this.targetRight) return;
