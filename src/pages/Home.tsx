@@ -801,6 +801,27 @@ export default function Home() {
       parallaxPxForEye(ipdMm, Math.max(160, window.innerWidth / 2), getLensOptics(lensProfile).lensFovDeg, distanceM)
     );
 
+  /** Klávesa z prostorové VR klávesnice: píše do aktivního cíle. */
+  const handleSpatialKey = (key: string) => {
+    if (key === "__close__") {
+      setKeyboardOpen(false);
+      return;
+    }
+    const apply = (value: string, setter: (fn: (prev: string) => string) => void) => {
+      if (value === "Backspace") setter((prev) => prev.slice(0, -1));
+      else if (value === "Enter") {
+        void sendMessage();
+      } else setter((prev) => prev + value);
+    };
+    if (keyboardTarget === "chat") {
+      apply(key, (fn) => setDraft((prev) => fn(prev)));
+    } else if (keyboardTarget === "termux") {
+      apply(key, (fn) => setDraft((prev) => fn(prev)));
+    } else {
+      apply(key, (fn) => setTerminalCommand((prev) => fn(prev)));
+    }
+  };
+
   const enterStereoVrBox = () => {
     setViewMode("stereo");
     // Ve VR boxu chce uzivatel videt prostredi, ne prekryv 2D panelu.
@@ -3516,6 +3537,8 @@ export default function Home() {
           vrStereo={vrStereo}
           ipdMm={ipdMm}
           lensProfile={lensProfile}
+          spatialKeyboard={vrStereo && keyboardOpen}
+          onSpatialKey={handleSpatialKey}
           holoDepthFactor={(stereoCalibration.holoDepthIntensityPct ?? 100) / 100}
           interactive3d={is3dExplore && stereoContentMode === "3d-model"}
           show3dPanels={is3dExplore && stereoContentMode === "3d-model"}

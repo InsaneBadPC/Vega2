@@ -2,6 +2,7 @@ import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from "re
 import * as THREE from "three";
 import { getLensOptics, StereoLensRenderer } from "../vr/stereo";
 import type { VrLensProfileId } from "@/lib/powerFeatures";
+import { VrSpatialKeyboard } from "@/vr/VrSpatialKeyboard";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { XRHandModelFactory } from "three/examples/jsm/webxr/XRHandModelFactory.js";
@@ -51,6 +52,9 @@ export type VrCockpitCanvasProps = {
   vrStereo: boolean;
   ipdMm: number;
   lensProfile?: VrLensProfileId;
+  /** Prostorova klavesnice ve scene (stereo VR). */
+  spatialKeyboard?: boolean;
+  onSpatialKey?: (key: string) => void;
   holoDepthFactor?: number;
   interactive3d: boolean;
   show3dPanels: boolean;
@@ -423,6 +427,8 @@ const VrCockpitCanvas = forwardRef<VrCockpitCanvasHandle, VrCockpitCanvasProps>(
       vrStereo,
       ipdMm,
       lensProfile,
+      spatialKeyboard = false,
+      onSpatialKey,
       holoDepthFactor = 1,
       interactive3d,
       show3dPanels,
@@ -450,6 +456,7 @@ const VrCockpitCanvas = forwardRef<VrCockpitCanvasHandle, VrCockpitCanvasProps>(
       onSelect3dPanel,
       onGyroPoseChange,
       onGazeProgressChange,
+      onSpatialKey,
     });
     callbacksRef.current = {
       onXrStatusChange,
@@ -458,6 +465,7 @@ const VrCockpitCanvas = forwardRef<VrCockpitCanvasHandle, VrCockpitCanvasProps>(
       onSelect3dPanel,
       onGyroPoseChange,
       onGazeProgressChange,
+      onSpatialKey,
     };
 
     const livePropsRef = useRef({
@@ -471,6 +479,7 @@ const VrCockpitCanvas = forwardRef<VrCockpitCanvasHandle, VrCockpitCanvasProps>(
       vrStereo,
       ipdMm,
       lensProfile,
+      spatialKeyboard,
       holoDepthFactor,
       interactive3d,
       show3dPanels,
@@ -487,6 +496,7 @@ const VrCockpitCanvas = forwardRef<VrCockpitCanvasHandle, VrCockpitCanvasProps>(
       vrStereo,
       ipdMm,
       lensProfile,
+      spatialKeyboard,
       holoDepthFactor,
       interactive3d,
       show3dPanels,
@@ -631,6 +641,10 @@ const VrCockpitCanvas = forwardRef<VrCockpitCanvasHandle, VrCockpitCanvasProps>(
       stereoEffectRef.current = stereoEffect;
 
       const scene = new THREE.Scene();
+
+      // Prostorova klavesnice: skutecny objekt ve scene, ne DOM overlay.
+      const spatialKeyboard = new VrSpatialKeyboard(1.35);
+      scene.add(spatialKeyboard.mesh);
       scene.background = new THREE.Color(0x020714);
       scene.fog = new THREE.FogExp2(0x030c1f, 0.022);
 
@@ -680,6 +694,7 @@ const VrCockpitCanvas = forwardRef<VrCockpitCanvasHandle, VrCockpitCanvasProps>(
 
       const maxAniso = renderer.capabilities.getMaxAnisotropy();
       const disposables: { dispose: () => void }[] = [envTexture];
+      disposables.push({ dispose: () => spatialKeyboard.dispose() });
 
       // Procedural carbon-hex floor textures for cockpit slabs
       const hexDeckTextures = createCarbonHexDeckTextures(maxAniso);
@@ -1099,6 +1114,31 @@ const VrCockpitCanvas = forwardRef<VrCockpitCanvasHandle, VrCockpitCanvasProps>(
       const raycaster = new THREE.Raycaster();
       let lastRaycastAt = 0;
 
+      const rectToNdc = (clientX: number, clientY: number): THREE.Vector2 | null => {
+        const rect = renderer.domElement.getBoundingClientRect();
+        if (rect.width <= 0 || rect.height <= 0) return null;
+        const relX = (clientX - rect.left) / rect.width;
+        const relY = (clientY - rect.top) / rect.height;
+        if (relX < 0 || relX > 1 || relY < 0 || relY > 1) return null;
+        const eyeX = livePropsRef.current.vrStereo ? (relX >= 0.5 ? (relX - 0.5) * 2 : relX * 2) : relX;
+        return new THREE.Vector2(eyeX * 2 - 1, -(relY * 2 - 1));
+      };
+
+      /** Vrati true, kdyz dotyk/klik zpracovala prostorova klavesnice. */
+      const trySpatialKeyAt = (clientX: number, clientY: number): boolean => {
+        if (!spatialKeyboard.visible) return false;
+        const ndc = rectToNdc(clientX, clientY);
+        if (!ndc) return false;
+        const key = spatialKeyboard.hit(camera, ndc);
+        if (!key) return false;
+        spatialKeyboard.press(key);
+        window.setTimeout(() => spatialKeyboard.press(null), 140);
+        callbacksRef.current.onSpatialKey?.(key);
+        return true;
+      };
+
+      void rectToNdc;
+
       const pick3dPanelAt = (clientX: number, clientY: number): string | null => {
         if (interactiveMeshes.length === 0) return null;
         const rect = renderer.domElement.getBoundingClientRect();
@@ -1125,6 +1165,8 @@ const VrCockpitCanvas = forwardRef<VrCockpitCanvasHandle, VrCockpitCanvasProps>(
       let lastDragY = 0;
 
       const onCanvasPointerDown = (e: PointerEvent) => {
+        // Prostorova klavesnice ma prednost pred dragem i pred 3D panely.
+        if (trySpatialKeyAt(e.clientX, e.clientY)) return;
         if (!livePropsRef.current.interactive3d) return;
         isDragging = true;
         dragMoved = false;
@@ -1259,6 +1301,12 @@ const VrCockpitCanvas = forwardRef<VrCockpitCanvasHandle, VrCockpitCanvasProps>(
         }
 
         stereoEffect.setEyeSeparation(props.ipdMm / 1000);
+
+        spatialKeyboard.setVisible(Boolean(props.spatialKeyboard));
+        if (spatialKeyboard.visible) {
+          spatialKeyboard.placeInFrontOf(camera, 0.62, -0.16);
+          spatialKeyboard.update();
+        }
         stereoEffect.setOptics(getLensOptics(props.lensProfile));
         stereoEffect.setZoom(1);
 
