@@ -99,7 +99,18 @@ jobs:
           grep -E "versionCode|versionName" android/app/build.gradle
 
       - name: Build web bundle & sync native project
+        env:
+          ASSISTANT_BACKEND_URL: ${{ vars.ASSISTANT_BACKEND_URL }}
         run: |
+          set -euo pipefail
+          # Volitelne: zabudovat cloudovy backend do APK (jinak 127.0.0.1:3000 v Termuxu).
+          if [ -n "${ASSISTANT_BACKEND_URL:-}" ]; then
+            sed -i -E "s|export const DEFAULT_APK_BACKEND_URL = \"[^\"]*\";|export const DEFAULT_APK_BACKEND_URL = \"${ASSISTANT_BACKEND_URL}\";|" src/lib/assistantApi.ts
+            echo "APK backend: ${ASSISTANT_BACKEND_URL}"
+          else
+            echo "APK backend: http://127.0.0.1:3000 (Termux na telefonu)"
+          fi
+          grep -E "DEFAULT_APK_BACKEND_URL" src/lib/assistantApi.ts
           npm run build
           npx cap sync android
 
