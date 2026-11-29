@@ -53,7 +53,7 @@ export const LENS_OPTICS: Record<VrLensProfileId, LensOptics> = {
     k2: 0.07,
     chroma: 0.004,
     vignette: 0.42,
-    fovBoost: 1.2,
+    fovBoost: 1.1,
     uiDistanceM: 2.4,
   },
   "cardboard-v2": {
@@ -62,7 +62,7 @@ export const LENS_OPTICS: Record<VrLensProfileId, LensOptics> = {
     k2: 0.1,
     chroma: 0.006,
     vignette: 0.55,
-    fovBoost: 1.26,
+    fovBoost: 1.15,
     uiDistanceM: 2.2,
   },
   "destek-v5": {
@@ -71,7 +71,7 @@ export const LENS_OPTICS: Record<VrLensProfileId, LensOptics> = {
     k2: 0.05,
     chroma: 0.003,
     vignette: 0.34,
-    fovBoost: 1.15,
+    fovBoost: 1.06,
     uiDistanceM: 2.6,
   },
 };
@@ -290,7 +290,9 @@ export class StereoLensRenderer {
   /** Vertikální FOV kamery pro jedno oko vzhledem k poměru půlky. */
   eyeVerticalFov(): number {
     const halfAspect = this.width / 2 / Math.max(1, this.height);
-    return verticalFovForHalfAspect(this.optics.lensFovDeg, halfAspect) * this.optics.fovBoost;
+    // Strop 118°: vyssi FOV zpusobi, ze je obrazek "daleko" a vse je male.
+    const raw = verticalFovForHalfAspect(this.optics.lensFovDeg, halfAspect) * this.optics.fovBoost;
+    return Math.min(118, raw);
   }
 
   render(scene: THREE.Scene, camera: THREE.PerspectiveCamera): void {
@@ -337,10 +339,15 @@ export class StereoLensRenderer {
     renderer.render(scene, this.cameraRight);
 
     renderer.setRenderTarget(previousTarget);
-    renderer.autoClear = autoClear;
 
-    // Složení na půlky displeje
+    // Složení na půlky displeje.
+    // POZOR: s autoClear = true by druhy render vycistil cely framebuffer
+    // a leve oko by zustalo cerne. Canvas se cisti jednou, pak se uz neclearuje.
+    renderer.autoClear = false;
     renderer.setScissorTest(false);
+    renderer.setViewport(0, 0, this.width, this.height);
+    renderer.clear();
+
     const halfW = this.width / 2;
     this.material.uniforms.uAspect.value = halfAspect;
 
@@ -353,6 +360,7 @@ export class StereoLensRenderer {
     renderer.render(this.scene, this.quadCamera);
 
     renderer.setViewport(0, 0, this.width, this.height);
+    renderer.autoClear = autoClear;
   }
 
   dispose(): void {

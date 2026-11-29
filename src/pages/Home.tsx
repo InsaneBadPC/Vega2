@@ -667,7 +667,8 @@ export default function Home() {
   const vrCanvasRef = useRef<VrCockpitCanvasHandle | null>(null);
 
   // VR Improvements #1, #2, #5 + Stereo Eye HUD Calibration + Overall Improvements state
-  const [lensProfile, setLensProfile] = useState<VrLensProfileId>("none");
+  // Vychozi optika pro VR box: bez predkresleni cocky vidi uzivatel prohnute hrany.
+  const [lensProfile, setLensProfile] = useState<VrLensProfileId>("vr-box-2");
   const [vrBgMode, setVrBgMode] = useState<VrBackgroundMode>("cockpit-3d");
   // Disabled by default so touching/scrolling panels on phone never drags W08/W09 over W07
   const [spatialGrabEnabled, setSpatialGrabEnabled] = useState(false);
@@ -793,7 +794,10 @@ export default function Home() {
 
   const enterStereoVrBox = () => {
     setViewMode("stereo");
-    setStereoContentMode("live-hud");
+    // Ve VR boxu chce uzivatel videt prostredi, ne prekryv 2D panelu.
+    setStereoContentMode("3d-model");
+    // Plovouci lista je monoskopicka (vidi ji obe oci na jinem miste) -> sbalit.
+    setVrBarCollapsed(true);
     setStereoLookOffset({ yawDeg: 0, pitchDeg: 0 });
     setFocusedPanel(null);
     setActiveSubView(null);
@@ -1259,6 +1263,14 @@ export default function Home() {
 
   const handleSelect3dPanel = (panelId: string) => {
     const label = PANEL_LABELS_3D[panelId] ?? panelId;
+    // Ve stereoskopickem rezimu se pohled nesmi "prokliknout" do HUD kokpitu.
+    // Gaze dwell jinak po 1,2 s opusti VR a uzivatel v boxu vidi skok do 2D UI.
+    if (vrStereo && panelId !== "NAV_BOTTOM" && panelId !== "W10" && panelId !== "W11") {
+      setMobileActivePanel(panelId);
+      setHovered3dPanel(panelId);
+      showNotice(`VR pohled: ${label} — detail otevři tlačítkem Kokpit (49).`);
+      return;
+    }
     if (panelId === "W11") {
       toggleVoiceInput();
       showNotice(`3D výběr: ${label}`);
@@ -3589,8 +3601,11 @@ export default function Home() {
                 optics.uiDistanceM
               ) * eyeSign;
               const hudGyro = mapHeadPoseToHudTransform(gyroPose, hudCurve);
+              // IPD uz je ve fyzikalni disparite (eyeParallaxPx) i v 3D kamerach.
+              // Z posunu cocky se pouzije jen opticke vycentrovani, ne IPD slozka.
+              const lensAlignmentX = eyeCalib.totalOffsetX - eyeCalib.ipdShiftPx;
               const totalPanX =
-                hudGyro.panXPx + stereoLookOffset.yawDeg * 4.5 + eyeParallaxPx + eyeCalib.totalOffsetX;
+                hudGyro.panXPx + stereoLookOffset.yawDeg * 4.5 + eyeParallaxPx + lensAlignmentX;
               const totalPanY =
                 hudGyro.panYPx + stereoLookOffset.pitchDeg * 3.2 + eyeCalib.totalOffsetY;
               const yawDeg = Math.round((gyroPose.yaw * 180) / Math.PI + stereoLookOffset.yawDeg);
@@ -4062,7 +4077,7 @@ export default function Home() {
           </div>
         )}
 
-        {hudNotice && <div className="hud-notice">{hudNotice}</div>}
+        {hudNotice && !vrStereo && <div className="hud-notice">{hudNotice}</div>}
 
         <CommandPaletteModal
           open={commandPaletteOpen}

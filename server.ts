@@ -992,6 +992,16 @@ async function startServer() {
       const voiceName =
         body.voiceName && allowedVoices.has(body.voiceName) ? body.voiceName : "Kore";
 
+      // Bez klicе server nema cim syntetizovat -> 501 (nikoli 500), klient vi,
+      // ze ma pouzit native speechSynthesis a nema to hlasit jako chybu.
+      if (!process.env.GEMINI_API_KEY) {
+        res.status(501).json({
+          error: "Cloudové TTS není nakonfigurované (chybí GEMINI_API_KEY).",
+          code: "tts_not_configured",
+          fallback: "browser-speech-synthesis",
+        });
+        return;
+      }
       const ai = createGeminiClient();
       const response = await ai.models.generateContent({
         model: "gemini-3.8-flash-lite-tts",
@@ -1263,6 +1273,12 @@ async function startServer() {
         code: typeof execErr?.code === "number" ? execErr.code : 1,
       });
     }
+  });
+
+  // Neznama /api cesta nesmi propadnout do SPA fallbacku: klient by dostal HTML
+  // a spadl na JSON.parse. Proto tvrdy JSON 404 jeste pred statickym obsahem.
+  app.use("/api", (_req, res) => {
+    res.status(404).json({ error: "Neznámý API endpoint.", code: "api_not_found" });
   });
 
   let viteServer: { close: () => Promise<void> } | null = null;
