@@ -355,8 +355,8 @@ export function parseUnifiedDiff(rawDiff: string): FileDiff[] {
 }
 
 const STORAGE_KEY_TERMUX_HTTP_BRIDGE = "insane-vr-termux-http-bridge-v1";
-const CLOUD_FALLBACK_TERMUX_URL =
-  "https://ais-pre-cm3scr2ftnrlszkr5oebkq-244526506957.europe-west1.run.app/api/termux";
+// Prikazy uzivatele nesmi odchazet na cizi server. Verejny Cloud Run fallback byl
+// odstranen; zustava lokalni bridge (127.0.0.1:8765) a nas backend /api/termux.
 
 export const TERMUX_ALLOW_EXTERNAL_ONELINER =
   'mkdir -p ~/.termux && grep -q "^allow-external-apps=true" ~/.termux/termux.properties 2>/dev/null || echo "allow-external-apps=true" >> ~/.termux/termux.properties && termux-reload-settings && pkg install -y git nodejs python';
@@ -417,7 +417,7 @@ export async function testTermuxHttpBridge(
     return { ok: false, detail: "Neplatná odpověď z Termux HTTP bridge." };
   } catch (err) {
     // Try built-in server Termux runtime bridge (/api/termux or cloud backend) if localhost:8765 is unreachable
-    const fallbacks = ["/api/termux", CLOUD_FALLBACK_TERMUX_URL];
+    const fallbacks = ["/api/termux"];
     for (const fb of fallbacks) {
       if (clean === fb) continue;
       try {
@@ -570,17 +570,12 @@ export async function runTermuxCommand(
       return loopbackRes;
     }
 
-    // Secondary fallback on Android APK: Cloud Termux Linux Runtime so CLI verification & tools still function
-    const cloudRes = await tryHttpExecBridge(CLOUD_FALLBACK_TERMUX_URL, command, cwd, normalizedShell, 6000);
-    if (cloudRes) {
-      return cloudRes;
-    }
+    // Zadny cloud fallback: prikazy zustavaji na zarizeni nebo na vlastnim backendu.
   }
 
   // 3. Web / Server Termux Linux Runtime (/api/termux or configured bridge)
   const candidateUrls = [
     savedHttpBridge || (typeof window !== "undefined" ? "/api/termux" : ""),
-    CLOUD_FALLBACK_TERMUX_URL,
   ].filter(Boolean);
 
   for (const url of candidateUrls) {

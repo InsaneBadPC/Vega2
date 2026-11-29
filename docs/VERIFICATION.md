@@ -57,6 +57,17 @@ s viewportem 438×676 (telefon na výšku) a simulovaným 760×360 (telefon na �
   v jednotkách px (dřív ±11,9 px, protože se IPD sčítalo s optickým posunem).
 - FOV je omezené na 118°; na výšku (aspect půlky 0,32) by jinak vyšlo 174°.
 
+## Terminál a backend
+
+- `echo vega2-live` zadané do W09 (`#C19`) se provede přes `POST /api/termux/exec`;
+  server zapíše `[exec-audit] ... status=ok` a terminál vypíše `vega2-live`.
+- Veřejný Cloud Run fallback (`...run.app/api/termux`), na který se dřív posílaly
+  příkazy, když nebyl nativní bridge, je **odstraněn** — příkazy zůstávají na zařízení
+  nebo na vlastním backendu.
+- `ASSISTANT_BACKEND_URL` (repository variable) umí do APK zabudovat cloudový backend;
+  bez ní APK míří na `http://127.0.0.1:3000` v Termuxu (cleartext na loopback povolen
+  v `network_security_config.xml`).
+
 ## Co ověřit nešlo (chybí hardware)
 
 - Gyroskop a `deviceorientation` (desktop bez senzoru), WebXR session (bez headsetu).
