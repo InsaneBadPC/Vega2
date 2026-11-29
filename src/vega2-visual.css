@@ -49,6 +49,24 @@
   border: var(--v2-border-1);
   background: var(--v2-surface-1);
   box-shadow: var(--v2-shadow-1);
+  backdrop-filter: blur(3px);
+}
+
+/* Horní akcentová linka panelu — jemná, jen když je panel aktivní. */
+.panel::after {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(120, 232, 255, 0.55), transparent);
+  opacity: 0;
+  transition: opacity 160ms ease;
+  pointer-events: none;
+}
+
+.panel:hover::after,
+.panel.panel-targeted::after {
+  opacity: 1;
 }
 
 .panel:focus-within {
@@ -58,6 +76,17 @@
 .panel-header,
 .panel-head {
   border-bottom: 1px solid rgba(70, 180, 240, 0.18);
+  padding-top: 2px;
+}
+
+.panel-header strong,
+.panel-header h3,
+.panel-head strong {
+  font-family: var(--font-display, "Space Grotesk", sans-serif);
+  font-size: var(--v2-fs-title);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #eafaff;
 }
 
 .stereo-live-card,
@@ -235,6 +264,47 @@ button[disabled] {
 }
 
 /* --- 6) Drobnosti, které dřív chyběly --------------------------------- */
+
+/* Spodní dok: aktivní položka s jemnou vnitřní světelnou linkou. */
+.bottom-nav button {
+  border: 1px solid transparent;
+}
+
+.bottom-nav button.active {
+  box-shadow: 0 0 0 1px rgba(120, 232, 255, 0.45), 0 8px 22px rgba(28, 161, 234, 0.28);
+}
+
+.bottom-nav button.active::after {
+  content: "";
+  position: absolute;
+  left: 22%;
+  right: 22%;
+  bottom: 4px;
+  height: 2px;
+  border-radius: 2px;
+  background: rgba(255, 255, 255, 0.75);
+  opacity: 0.7;
+}
+
+/* Hlavičky stereo karet: malý akcent před názvem. */
+.stereo-card-head strong::before,
+.stereo-live-card .stereo-card-head strong::before {
+  content: "";
+  display: inline-block;
+  width: 3px;
+  height: 11px;
+  margin-right: 6px;
+  border-radius: 2px;
+  background: linear-gradient(180deg, #7cf0ff, #1c9ce6);
+  box-shadow: 0 0 8px rgba(120, 240, 255, 0.55);
+  vertical-align: -1px;
+}
+
+/* Panely: jemné vnitřní rozvětvení, aby nepůsobily ploché. */
+.panel {
+  background-image: linear-gradient(180deg, rgba(120, 232, 255, 0.05), transparent 42%);
+}
+
 
 .hud-notice,
 .toast {

@@ -625,8 +625,11 @@ const VrCockpitCanvas = forwardRef<VrCockpitCanvasHandle, VrCockpitCanvasProps>(
 
       renderer.outputColorSpace = THREE.SRGBColorSpace;
       renderer.toneMapping = THREE.ACESFilmicToneMapping;
-      renderer.toneMappingExposure = 1.04;
-      renderer.setPixelRatio(isSoftwareGl ? 1 : Math.min(window.devicePixelRatio, 2));
+      renderer.toneMappingExposure = 1.18;
+      // Mobil: 2,75x DPR na 6" displeji je zbytecna zatez — 1,75 staci a drzi 60 fps.
+      const isPhone = window.innerWidth < 900 && window.innerHeight < 900;
+      const dprCap = isSoftwareGl ? 1 : isPhone ? 1.75 : 2;
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio, dprCap));
       renderer.setSize(initW, initH);
       renderer.shadowMap.enabled = !isSoftwareGl;
       renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -645,6 +648,14 @@ const VrCockpitCanvas = forwardRef<VrCockpitCanvasHandle, VrCockpitCanvasProps>(
       // Prostorova klavesnice: skutecny objekt ve scene, ne DOM overlay.
       const spatialKeyboard = new VrSpatialKeyboard(1.35);
       scene.add(spatialKeyboard.mesh);
+      // Debug (jen pro overeni v prohlizeci, nic nemeni):
+      (globalThis as unknown as Record<string, unknown>).__vega2Vr = {
+        keyboard: () => ({
+          visible: spatialKeyboard.visible,
+          pos: spatialKeyboard.mesh.position.toArray().map((n) => Number(n.toFixed(2))),
+        }),
+        pixelRatio: () => renderer.getPixelRatio(),
+      };
       scene.background = new THREE.Color(0x020714);
       scene.fog = new THREE.FogExp2(0x030c1f, 0.022);
 
@@ -673,7 +684,7 @@ const VrCockpitCanvas = forwardRef<VrCockpitCanvasHandle, VrCockpitCanvasProps>(
       scene.add(xrHand1);
 
       // Moody Cyberpunk Observatory Lighting (deep dark floor + cyan & amber neon accents)
-      const hemiLight = new THREE.HemisphereLight(0x2898e8, 0x050c1a, 0.46);
+      const hemiLight = new THREE.HemisphereLight(0x2fa4f0, 0x06101f, 0.72);
       scene.add(hemiLight);
 
       const keyLight = new THREE.DirectionalLight(0x78e2ff, 0.72);
@@ -689,6 +700,10 @@ const VrCockpitCanvas = forwardRef<VrCockpitCanvasHandle, VrCockpitCanvasProps>(
       scene.add(warmRightLight);
 
       const cockpitFillLight = new THREE.PointLight(0x26d8ff, 2.8, 10.5);
+      // Rim svetlo zezadu: zvedne siluetu kokpitu, aby na telefonu necenilo do cerne.
+      const rimLight = new THREE.DirectionalLight(0xbfeaff, 0.55);
+      rimLight.position.set(-2.4, 3.2, -3.6);
+      scene.add(rimLight);
       cockpitFillLight.position.set(0, 1.55, -1.35);
       scene.add(cockpitFillLight);
 
