@@ -17,6 +17,34 @@ Celkem **101 nálezů** (6 kritických, 33 vysokých, 42 středních, 20 nízký
 
 ---
 
+## Rozsah, pokrytí a limity
+
+Audit běžel ve čtyřech paralelních nezávislých revizích (jeden běh = jeden report).
+Všechny čtyři doběhly s použitelným výstupem a jejich texty jsou v tomto repu
+**beze změny** (velikosti odpovídají výstupům: 16 083 / 22 039 / 29 419 / 28 678 B):
+
+| Report | Kdo/co ho vytvořil | Pokrytý rozsah |
+|---|---|---|
+| `AUDIT-backend.md` | revize backendu a CI | `server.ts`, `serverAuth`, `ssrfGuard`, `shellGuard`, `rateLimit`, `errorReporting`, Firestore rules, `Dockerfile`, workflow |
+| `AUDIT-core.md` | revize jádra a paměti | `agentOs`, tool registry, `termux`, `memory/*`, `useVegaAssistant`, existující testy |
+| `AUDIT-ui.md` | revize UI/UX | `Home.tsx` (po částech), všech 9 komponent, `index.css`, `index.html`, `AndroidManifest.xml` |
+| `AUDIT-vr.md` | revize stereoskopie | `VrCockpitCanvas`, `VrDeskWorkspace`, `VrOverlaysAndModals`, `vrGyro`, `powerFeatures` (optika), `index.css` (stereo vrstvy) |
+
+**Co v auditu není pokryté** (a proč):
+- **Žádné měření na skutečném VR boxu.** Optické parametry (`k1`, `k2`, FOV čočky) jsou
+  odvozené z dokumentace výrobců a výpočtů, ne z měření konkrétní čočky. Kalibrace
+  zůstává na uživateli (mřížka v aplikaci).
+- **Žádný běh na fyzickém Android zařízení / v Termuxu.** Native bridge
+  (`TermuxBridgePlugin`) byl kontrolovaný jen staticky; reálné chování `RUN_COMMAND`
+  a oprávnění ověřené není.
+- **`Home.tsx` (262 KB) nebyl čtený řádek po řádku** — revize ho procházela po
+  oblastech (hlavička, dashboard, stereo, panely). Skryté chyby uvnitř jednotlivých
+  panelů tedy možné jsou.
+- **Žádný penetrační test ani licence/PR audit.** Bezpečnostní nálezy jsou z čtení kódu,
+  ne z ověřeného exploitu.
+- **Opraveno je ~25 z 101 nálezů** (viz tabulky níže). Zbytek je popsaný, ne opravený —
+  seznam otevřených věcí je záměrně součástí tohoto dokumentu, ne slib, že je hotovo.
+
 ## Co je opravené ve verzi 2.0
 
 ### Stereoskopické VR (nejvyšší dopad)
