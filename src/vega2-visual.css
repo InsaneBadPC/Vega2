@@ -361,3 +361,28 @@ button[disabled] {
   left: 50%;
   transform: translateX(-50%);
 }
+
+/* Klávesnice jako plovoucí panel ve scéně, ne spodní lišta přes celou obrazovku. */
+.v2-eye .keyboard-dock {
+  bottom: 6%;
+  left: 50%;
+  right: auto;
+  border: 1px solid rgba(110, 226, 255, 0.55);
+  border-top: 1px solid rgba(110, 226, 255, 0.55);
+  border-radius: 14px;
+  background: linear-gradient(170deg, rgba(6, 24, 48, 0.97), rgba(3, 12, 28, 0.95));
+  box-shadow: 0 18px 44px rgba(0, 0, 0, 0.6), inset 0 1px 0 rgba(190, 244, 255, 0.16);
+}
+
+/* Panel rukou: kompaktní, nesmí zakrýt půlku oka. */
+.v2-eye .hand-pip {
+  max-width: 42%;
+  max-height: 42%;
+}
+
+.hand-pip-overlay-msg.error {
+  font-size: 11.5px;
+  line-height: 1.45;
+  padding: 10px 12px;
+  text-align: left;
+}

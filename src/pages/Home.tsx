@@ -795,6 +795,12 @@ export default function Home() {
     });
   };
 
+  // Skutecna disparita pro dane UI: f_px * (IPD/2) / vzdalenost.
+  const stereoShiftFor = (distanceM: number) =>
+    Math.round(
+      parallaxPxForEye(ipdMm, Math.max(160, window.innerWidth / 2), getLensOptics(lensProfile).lensFovDeg, distanceM)
+    );
+
   const enterStereoVrBox = () => {
     setViewMode("stereo");
     // Ve VR boxu chce uzivatel videt prostredi, ne prekryv 2D panelu.
@@ -3543,7 +3549,7 @@ export default function Home() {
           />
 
 
-        <StereoChrome active={vrStereo}>
+        <StereoChrome active={vrStereo} shiftPx={stereoShiftFor(1.4)}>
           <GestureGuideModal
             open={showGestureGuide}
             handTrackingEnabled={handTrackingEnabled}
@@ -4160,7 +4166,7 @@ export default function Home() {
           onInstall={() => void installLatestApk()}
         />
 
-        <StereoChrome active={vrStereo}>
+        <StereoChrome active={vrStereo} shiftPx={stereoShiftFor(1.4)}>
           <VrSettingsModal
             open={activeSubView === "vr-settings"}
             initialTab={settingsTab}
@@ -4301,7 +4307,7 @@ export default function Home() {
           }}
         />
 
-        <StereoChrome active={vrStereo}>
+        <StereoChrome active={vrStereo} shiftPx={stereoShiftFor(1.4)}>
           <GoogleDriveCloudModal
             open={googleDriveOpen}
             workspaceFiles={files}
@@ -6460,7 +6466,7 @@ export default function Home() {
           </div>
         )}
 
-        <StereoChrome active={vrStereo}>
+        <StereoChrome active={vrStereo} shiftPx={stereoShiftFor(0.9)}>
           <VirtualKeyboardDock
             open={keyboardOpen}
             handTrackingEnabled={handTrackingEnabled}

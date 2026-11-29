@@ -30,6 +30,21 @@ type HandTrackerOverlayProps = {
   onSwipe?: (direction: "left" | "right") => void;
 };
 
+/** Raw chyba z WASM/MediaPipe je pro uzivatele nesmysl — zkrati se na jednu vetu. */
+function shortHandErrorMessage(raw: string | null): string {
+  const text = String(raw || "");
+  if (/wasm|webassembly|aborted/i.test(text)) {
+    return "Sledování rukou se nepodařilo načíst (WebAssembly). Zavři panel a zkus to znovu, nebo použij dotyk.";
+  }
+  if (/permission|notallowed|denied/i.test(text)) {
+    return "Kamera nemá oprávnění. Povol ji v Androidu v Nastavení → Aplikace → Vega2 → Oprávnění.";
+  }
+  if (/getuserinterrupted|notreadable|track/i.test(text)) {
+    return "Kameru nelze otevřít (používá ji jiná aplikace?). Zavři ji a zkus znovu.";
+  }
+  return text.length > 140 ? text.slice(0, 137) + "…" : text || "Sledování rukou není dostupné.";
+}
+
 export default function HandTrackerOverlay({
   enabled,
   facingMode,
@@ -435,7 +450,7 @@ export default function HandTrackerOverlay({
         )}
         {status === "error" && (
           <div className="hand-pip-overlay-msg error">
-            <span>{errorMsg}</span>
+            <span>{shortHandErrorMessage(errorMsg)}</span>
           </div>
         )}
       </div>
