@@ -41,3 +41,5 @@ dist-apk/
 
 # Vlastni ikonovy generator (reprodukovatelny) zustava v repu:
 !tools/icon/make_icon.py
+
+.vega2-sandbox/

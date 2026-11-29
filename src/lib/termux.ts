@@ -1,4 +1,5 @@
 import type { DiffLine, FileDiff } from "./workspaceStore";
+import { isAllowedBuildScript, runWorkspaceBuild } from "./workspaceFs";
 import {
   detectScriptInterpreter,
   sanitizeScriptPath,
@@ -504,6 +505,24 @@ export async function runTermuxCommand(
   shell: TermuxShell = "Bash",
   opts: { timeoutMs?: number } = {}
 ): Promise<TermuxResult> {
+  // "npm run <skript>" jde na nas workspace backend (skutecny beh). Termux bridge
+  // ani bezici shell na telefonu k tomu neni potreba.
+  const buildMatch = /^\s*npm run ([\w:-]+)\s*$/.exec(command);
+  const buildScript = buildMatch ? buildMatch[1] : /^\s*vite build\s*$/.test(command) ? "build" : null;
+  if (buildScript && isAllowedBuildScript(buildScript)) {
+    const res = await runWorkspaceBuild(buildScript);
+    if (res.ok) {
+      return {
+        ok: res.data.exitCode === 0,
+        stdout: [res.data.stdout.trim(), res.data.exitCode === 0 ? `✓ ${buildScript} hotov za ${res.data.durationMs} ms` : ""]
+          .filter(Boolean)
+          .join("\n"),
+        stderr: res.data.stderr.trim() || undefined,
+        code: res.data.exitCode,
+      };
+    }
+    // backend neni dostupny -> pokracuj standardni cestou (most / lokalni bridge)
+  }
   const normalizedShell = normalizeTermuxShell(shell);
   const timeoutMs = Math.min(
     1_800_000,

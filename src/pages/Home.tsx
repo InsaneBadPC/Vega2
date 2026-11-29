@@ -100,6 +100,7 @@ import {
   INITIAL_TASKS,
   computeFileDiffs,
   executeSandboxCommand,
+  executeCommandWithBackend,
   type ChatMessage,
   type FileDiff,
   type ProjectFile,
@@ -183,6 +184,7 @@ import {
   type WorkspaceProjectProfile as WorkspaceProjectEntry,
 } from "@/lib/powerFeatures";
 import { getLensOptics, parallaxPxForEye } from "@/vr/stereo";
+import { writeWorkspaceFile } from "@/lib/workspaceFs";
 
 const PANEL_CLOSE_IDS: Record<string, string> = {
   W01: "C11",
@@ -1677,6 +1679,9 @@ export default function Home() {
   };
 
   const acceptFileDiffHunk = (path: string) => {
+    // Přijetí hunk = potvrzení změny: zapíše se i na disk, ne jen do stavu.
+    const current = files.find((f) => f.path === path);
+    if (current) void persistWorkspaceFile(path, current.content);
     setFiles((prev) =>
       prev.map((f) => (f.path === path ? { ...f, originalContent: f.content } : f))
     );
@@ -1919,7 +1924,35 @@ export default function Home() {
     showNotice(`Chyba předána agentovi ${AGENTS[activeAgent].name} k automatické opravě.`);
   };
 
+  /**
+   * Zapise soubor na disk pres backend. Kdyz cil v repu neexistuje, zapise ho do
+   * .vega2-sandbox/ (aby demonstrace nezakladala nahodne soubory v projektu).
+   */
+  const persistWorkspaceFile = async (path: string, content: string): Promise<boolean> => {
+    const res = await writeWorkspaceFile(path, content);
+    if (res.ok) {
+      showNotice(`Zapsáno na disk: ${res.data.path} (${res.data.bytes} B)`);
+      logAgentEvent(`[disk] zápis ${res.data.path}`);
+      return true;
+    }
+    const alt = await writeWorkspaceFile(`.vega2-sandbox/${path}`, content);
+    if (alt.ok) {
+      showNotice(`Soubor ${path} na disku není — zapsáno do ${alt.data.path}.`);
+      logAgentEvent(`[disk] zápis ${alt.data.path}`);
+      return true;
+    }
+    showNotice(`Zápis na disk selhal: ${res.error}`);
+    return false;
+  };
+
   const applyAgentRefactorPatch = () => {
+    const target = files.find((f) => f.path === "src/agent/worker.ts");
+    const patched = target
+      ? target.content.includes("vrTelemetry")
+        ? target.content
+        : `${target.content}\n\nexport const vrTelemetry = { cockpit: "3D-VR", bridge: "Termux" };`
+      : null;
+    if (patched) void persistWorkspaceFile("src/agent/worker.ts", patched);
     setFiles((prev) =>
       prev.map((f) =>
         f.path === "src/agent/worker.ts"
@@ -2089,7 +2122,7 @@ export default function Home() {
     }
   };
 
-  const sendMessage = (overrideText?: string) => {
+  const sendMessage = async (overrideText?: string) => {
     const text = (overrideText ?? draft).trim();
     if (!text) return;
     const now = new Date().toLocaleTimeString("cs-CZ", { hour: "2-digit", minute: "2-digit" });
@@ -2132,14 +2165,14 @@ export default function Home() {
       return;
     }
 
-    window.setTimeout(() => {
+    window.setTimeout(async () => {
       let reply = `Agent ${currentAgent} zpracoval požadavek „${text}“.`;
 
       if (lower.includes("diff") || lower.includes("změn") || lower.includes("patch")) {
         applyAgentRefactorPatch();
         reply = `Agent ${currentAgent} upravil src/agent/worker.ts. Podívej se do panelu CODE DIFF (W08).`;
       } else if (lower.includes("build") || lower.includes("apk")) {
-        const res = executeSandboxCommand(
+        const res = await executeCommandWithBackend(
           "npm run build",
           terminalShell,
           files,
@@ -2608,6 +2641,29 @@ export default function Home() {
         const cmd = action.command.trim();
         if (!cmd) return;
         setOpenPanels((p) => ({ ...p, W09: true }));
+        // Build a lint jdou vzdy na nas backend (skutecny beh, strukturovany vystup),
+        // bez ohledu na to, jestli je dostupny Termux bridge.
+        if (/^npm run ([\w:-]+)$/i.test(cmd) || /^vite build$/i.test(cmd)) {
+          setTerminal((lines) => [...lines, `bash (${termuxCwd}) › ${cmd}`]);
+          void executeCommandWithBackend(
+            cmd,
+            terminalShell,
+            files,
+            AGENTS[activeAgent].name,
+            sessions.length,
+            metrics
+          ).then((res) => {
+            setTerminal((lines) => [...lines, ...res.output]);
+            showNotice(
+              res.real
+                ? res.exitCode === 0
+                  ? "Build proběhl na backendu (skutečný běh)."
+                  : `Build selhal (exit ${res.exitCode}) — viz W09.`
+                : "Backend nedostupný, použit simulační výstup."
+            );
+          });
+          return;
+        }
         if (isTermuxBridgeAvailable()) {
           setTerminal((lines) => [...lines, `${terminalShell.toLowerCase()} (${termuxCwd}) › ${cmd}`]);
           void runTermuxCommand(cmd, termuxCwd, terminalShell).then((res) => {

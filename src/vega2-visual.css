@@ -1,0 +1,259 @@
+/* ==========================================================================
+   Vega2 — vizuální vrstva (načítá se za index.css a vega2-responsive.css)
+   Cíl: sjednotit rytmus a stavy, které vznikaly postupně a míchají 5 různých
+   hodnot radiusu, 4 stíny a 3 výšky stejného typu ovládacího prvku.
+   Nic tu nemění rozměry dotykových cílů ani rozvržení — jen vzhled a stavy.
+   ========================================================================== */
+
+:root {
+  /* Typografická škála (px) */
+  --v2-fs-display: 19px;
+  --v2-fs-title: 14px;
+  --v2-fs-body: 12.5px;
+  --v2-fs-meta: 11px;
+  --v2-fs-micro: 10px;
+
+  /* Rytmus */
+  --v2-space-1: 4px;
+  --v2-space-2: 6px;
+  --v2-space-3: 10px;
+  --v2-space-4: 14px;
+
+  --v2-radius-sm: 8px;
+  --v2-radius-md: 12px;
+  --v2-radius-lg: 16px;
+  --v2-radius-pill: 999px;
+
+  /* Tři úrovně povrchu */
+  --v2-surface-1: linear-gradient(168deg, rgba(6, 20, 44, 0.82), rgba(2, 9, 22, 0.78));
+  --v2-surface-2: linear-gradient(168deg, rgba(9, 28, 58, 0.9), rgba(3, 12, 28, 0.86));
+  --v2-surface-3: linear-gradient(168deg, rgba(12, 36, 72, 0.94), rgba(4, 16, 34, 0.92));
+
+  --v2-border-1: 1px solid rgba(70, 180, 240, 0.22);
+  --v2-border-2: 1px solid rgba(96, 214, 255, 0.34);
+  --v2-border-3: 1px solid rgba(120, 232, 255, 0.52);
+
+  --v2-shadow-1: 0 6px 18px rgba(0, 0, 0, 0.34);
+  --v2-shadow-2: 0 10px 28px rgba(0, 0, 0, 0.42), inset 0 1px 0 rgba(190, 244, 255, 0.12);
+  --v2-shadow-3: 0 18px 44px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(210, 250, 255, 0.18);
+
+  --v2-accent: #4ee4ff;
+  --v2-accent-ink: #021423;
+  --v2-focus-ring: 0 0 0 2px rgba(88, 230, 255, 0.85), 0 0 0 5px rgba(24, 140, 200, 0.28);
+}
+
+/* --- 1) Povrchy: panel > karta > chip ---------------------------------- */
+
+.panel {
+  border-radius: var(--v2-radius-md);
+  border: var(--v2-border-1);
+  background: var(--v2-surface-1);
+  box-shadow: var(--v2-shadow-1);
+}
+
+.panel:focus-within {
+  border-color: rgba(120, 232, 255, 0.55);
+}
+
+.panel-header,
+.panel-head {
+  border-bottom: 1px solid rgba(70, 180, 240, 0.18);
+}
+
+.stereo-live-card,
+.vr-settings-card,
+.gesture-modal {
+  border-radius: var(--v2-radius-lg);
+  box-shadow: var(--v2-shadow-3);
+}
+
+/* Modaly: jednotná hlavička, scrollové tělo, safe-area už řeší responsive vrstva */
+.vr-settings-card,
+.gesture-modal {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.vr-settings-head,
+.gesture-modal-head {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: linear-gradient(180deg, rgba(6, 22, 46, 0.98), rgba(4, 14, 32, 0.94));
+  border-bottom: 1px solid rgba(86, 204, 255, 0.26);
+}
+
+.vr-settings-body,
+.gesture-modal-body {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+/* --- 2) Stavy: hover / focus / active / disabled ----------------------- */
+
+.select-chip,
+.vr-rail-btn,
+.icon-button,
+.bottom-nav button,
+.mobile-panel-pill,
+.topnav button {
+  border-radius: var(--v2-radius-sm);
+  transition:
+    background-color 120ms ease,
+    color 120ms ease,
+    border-color 120ms ease,
+    box-shadow 120ms ease;
+}
+
+.select-chip:hover,
+.vr-rail-btn:hover,
+.icon-button:hover,
+.bottom-nav button:hover,
+.topnav button:hover {
+  background-color: rgba(64, 196, 246, 0.16);
+  border-color: rgba(120, 232, 255, 0.45);
+}
+
+.select-chip:active,
+.vr-rail-btn:active,
+.icon-button:active,
+.bottom-nav button:active,
+.mobile-panel-pill:active,
+.topnav button:active {
+  transform: translateY(0.5px);
+}
+
+.select-chip:focus-visible,
+.vr-rail-btn:focus-visible,
+.icon-button:focus-visible,
+.bottom-nav button:focus-visible,
+.mobile-panel-pill:focus-visible,
+.topnav button:focus-visible,
+input:focus-visible,
+textarea:focus-visible,
+select:focus-visible {
+  outline: none;
+  box-shadow: var(--v2-focus-ring);
+  border-color: rgba(150, 244, 255, 0.9);
+}
+
+.select-chip.active,
+.mobile-panel-pill.active,
+.topnav button.active,
+.bottom-nav button.active {
+  background: linear-gradient(135deg, #58e6ff, #1ca1ea);
+  color: var(--v2-accent-ink);
+  border-color: rgba(180, 250, 255, 0.9);
+  box-shadow: 0 0 0 1px rgba(10, 40, 60, 0.35), 0 6px 18px rgba(40, 190, 240, 0.24);
+}
+
+.select-chip:disabled,
+.vr-rail-btn:disabled,
+button[disabled] {
+  opacity: 0.45;
+  cursor: not-allowed;
+  box-shadow: none;
+}
+
+/* Nebezpečné akce mají vlastní, ale klidný akcent */
+.select-chip.danger {
+  color: #ffd7d2;
+  border-color: rgba(255, 120, 100, 0.45);
+}
+
+.select-chip.danger:hover {
+  background-color: rgba(190, 60, 40, 0.24);
+  border-color: rgba(255, 140, 120, 0.7);
+}
+
+/* --- 3) Nastavení: labely u sliderů a mřížka -------------------------- */
+
+.vr-settings-card label,
+.vr-settings-card .vr-inline-ipd {
+  font-family: var(--font-mono, "JetBrains Mono", monospace);
+  font-size: var(--v2-fs-meta);
+  letter-spacing: 0.02em;
+  color: #a9d8ef;
+}
+
+.vr-settings-card input[type="range"] {
+  accent-color: var(--v2-accent);
+}
+
+.vr-settings-card input[type="text"],
+.vr-settings-card input[type="url"],
+.vr-settings-card select,
+.vr-settings-card textarea {
+  border-radius: var(--v2-radius-sm);
+  border: var(--v2-border-1);
+  background: rgba(3, 14, 30, 0.9);
+  color: #e6f8ff;
+}
+
+/* --- 4) Stereo karty: čitelnost a konzistence ------------------------- */
+
+.stereo-live-card {
+  background: linear-gradient(160deg, rgba(5, 20, 44, 0.95), rgba(2, 10, 24, 0.93));
+  border: var(--v2-border-2);
+}
+
+.stereo-live-card strong,
+.stereo-live-card .stereo-card-head strong {
+  letter-spacing: 0.01em;
+  text-shadow: none;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.stereo-live-card p,
+.stereo-live-card span {
+  overflow-wrap: anywhere;
+}
+
+/* --- 5) Jemné oživení (bez blikání) ----------------------------------- */
+
+.panel-targeted {
+  border-color: rgba(140, 240, 255, 0.8);
+  box-shadow: var(--v2-shadow-2), 0 0 0 1px rgba(120, 232, 255, 0.35);
+}
+
+.panel-targeted::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 2px;
+  border-radius: var(--v2-radius-md) var(--v2-radius-md) 0 0;
+  background: linear-gradient(90deg, rgba(88, 230, 255, 0), rgba(88, 230, 255, 0.85), rgba(88, 230, 255, 0));
+  pointer-events: none;
+}
+
+.bottom-nav button.active {
+  background: linear-gradient(135deg, rgba(88, 230, 255, 0.95), rgba(28, 161, 234, 0.95));
+  color: var(--v2-accent-ink);
+}
+
+/* --- 6) Drobnosti, které dřív chyběly --------------------------------- */
+
+.hud-notice,
+.toast {
+  border-radius: var(--v2-radius-pill);
+  border: var(--v2-border-2);
+  box-shadow: var(--v2-shadow-2);
+  backdrop-filter: blur(6px);
+}
+
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(88, 200, 240, 0.35);
+  border-radius: var(--v2-radius-pill);
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(120, 232, 255, 0.55);
+}

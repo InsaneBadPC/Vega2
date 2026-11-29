@@ -1,3 +1,4 @@
+import { runWorkspaceBuild } from "./workspaceFs";
 export type ProjectFile = {
   path: string;
   language: string;
@@ -92,7 +93,6 @@ async function executeWithTelemetry(task: AgentTask) {
     path: "src/lib/capacitor.ts",
     language: "typescript",
     originalContent: `import type { CapacitorConfig } from "@capacitor/cli";
-
 const config: CapacitorConfig = {
   appId: "cz.insanebadpc.vega2",
   appName: "Vega2",
@@ -431,4 +431,47 @@ export function executeSandboxCommand(
   return {
     output: [`[${shell}] neznámý sandbox příkaz '${cmd}' — napiš 'help' pro seznam`],
   };
+}
+
+/**
+ * Provede příkaz tak, že "npm run <skript>" jde na skutečný backend.
+ * Když backend není dostupný, vrátí simulaci a označí to ve výstupu,
+ * aby UI nikdy netvrdilo, že build proběhl, když neproběhl.
+ */
+export async function executeCommandWithBackend(
+  rawCmd: string,
+  shell: "Bash" | "Zsh" | "Sh",
+  files: ProjectFile[],
+  activeAgentName: string,
+  sessionCount: number,
+  metrics: { cpu: number; ram: number; gpu: number }
+): Promise<SandboxCommandResult & { exitCode: number; real: boolean }> {
+  const cmd = rawCmd.trim();
+  const scriptMatch = /^npm run ([\w:-]+)$/i.exec(cmd);
+  const script = scriptMatch ? scriptMatch[1] : /^vite build$/i.test(cmd) ? "build" : null;
+
+  if (script) {
+    const res = await runWorkspaceBuild(script);
+    if (res.ok) {
+      const out: string[] = [`> vega2@2.0.0 ${script}`];
+      const stdout = res.data.stdout.split(/\r?\n/).filter((l) => l.trim().length > 0);
+      out.push(...stdout.slice(-30));
+      if (res.data.exitCode !== 0) {
+        const err = res.data.stderr.split(/\r?\n/).filter((l) => l.trim().length > 0);
+        out.push(...err.slice(-10), `✖ ${script} selhal (exit ${res.data.exitCode}) po ${res.data.durationMs} ms`);
+      } else {
+        out.push(`✓ ${script} dokončen za ${res.data.durationMs} ms (skutečný běh)`);
+      }
+      return { output: out, exitCode: res.data.exitCode, real: true };
+    }
+    const simulated = executeSandboxCommand(rawCmd, shell, files, activeAgentName, sessionCount, metrics);
+    return {
+      ...simulated,
+      output: [...simulated.output, `⚠ Backend nedostupný (${res.error}) — výstup výše je SIMULACE, ne skutečný build.`],
+      exitCode: -1,
+      real: false,
+    };
+  }
+
+  return { ...executeSandboxCommand(rawCmd, shell, files, activeAgentName, sessionCount, metrics), exitCode: 0, real: false };
 }

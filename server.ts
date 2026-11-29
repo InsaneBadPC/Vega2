@@ -1275,6 +1275,184 @@ async function startServer() {
     }
   });
 
+  // ---------------------------------------------------------------------------
+  // Workspace API: realne souborove operace a realny build misto simulace.
+  // Kazda cesta se resolvuje proti WORKSPACE_ROOT a musi v nem zustat.
+  // ---------------------------------------------------------------------------
+  const WORKSPACE_ROOT = path.resolve(__dirname);
+  const WORKSPACE_MAX_FILE_BYTES = 2 * 1024 * 1024;
+  const WORKSPACE_ALLOWED_SCRIPTS = new Set(["build", "lint", "test", "typecheck"]);
+
+  const resolveWorkspacePath = (
+    input: unknown
+  ): { ok: true; abs: string; rel: string } | { ok: false; error: string } => {
+    const raw = String(input ?? "").trim();
+    if (!raw) return { ok: false, error: "Cesta je prázdná." };
+    if (raw.length > 512) return { ok: false, error: "Cesta je příliš dlouhá." };
+    if (/[\u0000-\u001f]/.test(raw)) return { ok: false, error: "Cesta obsahuje řídicí znak." };
+    if (/^[a-zA-Z]:[\\/]/.test(raw) || raw.startsWith("/") || raw.startsWith("\\")) {
+      return { ok: false, error: "Absolutní cesty nejsou povolené." };
+    }
+    const parts = raw.split(/[\\/]+/).filter((p) => p.length > 0 && p !== ".");
+    if (parts.length === 0) return { ok: false, error: "Cesta neobsahuje žádný segment." };
+    if (parts.some((p) => p === "..")) return { ok: false, error: "Cesta nesmí obsahovat '..'." };
+    if (parts.some((p) => [".git", ".ssh", ".gnupg"].includes(p.toLowerCase()))) {
+      return { ok: false, error: "Do této části repozitáře se zapisovat nesmí." };
+    }
+    const abs = path.resolve(WORKSPACE_ROOT, ...parts);
+    const normRoot = WORKSPACE_ROOT.replace(/\\/g, "/").replace(/\/+$/, "").toLowerCase();
+    const normAbs = abs.replace(/\\/g, "/").toLowerCase();
+    if (normAbs !== normRoot && !normAbs.startsWith(normRoot + "/")) {
+      return { ok: false, error: "Cesta vede mimo pracovní složku." };
+    }
+    return { ok: true, abs, rel: parts.join("/") };
+  };
+
+  app.get("/api/workspace/list", async (req, res) => {
+    const target = resolveWorkspacePath(req.query.path ?? ".");
+    if (!target.ok) {
+      res.status(400).json({ error: target.error, code: "bad_path" });
+      return;
+    }
+    try {
+      const dirents = await fs.readdir(target.abs, { withFileTypes: true });
+      const entries = await Promise.all(
+        dirents
+          .filter((d) => !d.name.startsWith(".git"))
+          .slice(0, 500)
+          .map(async (d) => {
+            const full = path.join(target.abs, d.name);
+            let size = 0;
+            try {
+              size = (await fs.stat(full)).size;
+            } catch {
+              size = 0;
+            }
+            return {
+              name: d.name,
+              path: `${target.rel === "." ? "" : target.rel + "/"}${d.name}`.replace(/^\/+/, ""),
+              type: d.isDirectory() ? "dir" : "file",
+              size,
+            } as const;
+          })
+      );
+      entries.sort((a, b) => (a.type === b.type ? a.name.localeCompare(b.name) : a.type === "dir" ? -1 : 1));
+      res.json({ root: WORKSPACE_ROOT, path: target.rel, entries });
+    } catch (err) {
+      res.status(404).json({ error: err instanceof Error ? err.message : "Adresář nelze přečíst.", code: "not_found" });
+    }
+  });
+
+  app.get("/api/workspace/file", async (req, res) => {
+    const target = resolveWorkspacePath(req.query.path);
+    if (!target.ok) {
+      res.status(400).json({ error: target.error, code: "bad_path" });
+      return;
+    }
+    try {
+      const stat = await fs.stat(target.abs);
+      if (!stat.isFile()) {
+        res.status(400).json({ error: "Cesta není soubor.", code: "not_a_file" });
+        return;
+      }
+      if (stat.size > WORKSPACE_MAX_FILE_BYTES) {
+        res.status(413).json({ error: "Soubor je příliš velký.", code: "too_large" });
+        return;
+      }
+      res.json({ path: target.rel, content: await fs.readFile(target.abs, "utf8"), size: stat.size });
+    } catch {
+      res.status(404).json({ error: "Soubor neexistuje.", code: "not_found" });
+    }
+  });
+
+  app.put("/api/workspace/file", async (req, res) => {
+    const body = (req.body ?? {}) as { path?: unknown; content?: unknown };
+    const target = resolveWorkspacePath(body.path);
+    if (!target.ok) {
+      res.status(400).json({ error: target.error, code: "bad_path" });
+      return;
+    }
+    const content = typeof body.content === "string" ? body.content : "";
+    const bytes = Buffer.byteLength(content, "utf8");
+    if (bytes > WORKSPACE_MAX_FILE_BYTES) {
+      res.status(413).json({ error: `Soubor je příliš velký (${bytes} B).`, code: "too_large" });
+      return;
+    }
+    try {
+      await fs.mkdir(path.dirname(target.abs), { recursive: true });
+      // Atomicky: zapis do docasneho souboru a prejmenuj.
+      const tmp = `${target.abs}.vega2-tmp-${process.pid}`;
+      await fs.writeFile(tmp, content, "utf8");
+      await fs.rename(tmp, target.abs);
+      console.log(`[workspace] write ${target.rel} (${bytes} B)`);
+      res.json({ ok: true, path: target.rel, bytes });
+    } catch (err) {
+      res.status(500).json({ error: err instanceof Error ? err.message : "Zápis selhal.", code: "write_failed" });
+    }
+  });
+
+  app.post("/api/workspace/build", async (req, res) => {
+    const body = (req.body ?? {}) as { script?: unknown };
+    const script = String(body.script ?? "").trim();
+    if (!WORKSPACE_ALLOWED_SCRIPTS.has(script)) {
+      res.status(400).json({ error: `Skript "${script}" není povolený.`, code: "script_not_allowed" });
+      return;
+    }
+    const started = Date.now();
+    // Windows: npm.cmd nelze spustit bez shellu (EINVAL). Skript je z allowlistu,
+    // takze se do prikazove radky nikdy nedostane uzivatelsky vstup.
+    const isWin = process.platform === "win32";
+    const npmCmd = isWin ? "cmd.exe" : "npm";
+    const npmArgs = isWin ? ["/d", "/s", "/c", `npm run ${script}`] : ["run", script];
+    try {
+      const { stdout, stderr } = await execFileAsync(npmCmd, npmArgs, {
+        cwd: WORKSPACE_ROOT,
+        timeout: 180_000,
+        maxBuffer: 8 * 1024 * 1024,
+        windowsHide: true,
+        shell: false,
+      });
+      res.json({
+        script,
+        exitCode: 0,
+        stdout: String(stdout).slice(-200_000),
+        stderr: String(stderr).slice(-200_000),
+        durationMs: Date.now() - started,
+      });
+    } catch (err) {
+      const e = err as { stdout?: string; stderr?: string; code?: number; message?: string };
+      res.json({
+        script,
+        exitCode: typeof e.code === "number" ? e.code : 1,
+        stdout: String(e.stdout ?? "").slice(-200_000),
+        stderr: String(e.stderr ?? e.message ?? "Build selhal.").slice(-200_000),
+        durationMs: Date.now() - started,
+      });
+    }
+  });
+
+  app.get("/api/workspace/status", async (_req, res) => {
+    try {
+      const { stdout } = await execFileAsync("git", ["status", "--porcelain=v1", "--branch"], {
+        cwd: WORKSPACE_ROOT,
+        timeout: 15_000,
+        maxBuffer: 4 * 1024 * 1024,
+        windowsHide: true,
+        shell: false,
+      });
+      const lines = String(stdout).split(/\r?\n/).filter(Boolean);
+      const head = lines[0] ?? "";
+      const branchMatch = /## ([^.\s]+)/.exec(head);
+      res.json({
+        branch: branchMatch ? branchMatch[1] : "unknown",
+        clean: lines.length <= 1,
+        changed: lines.slice(1).map((l) => l.slice(3).trim()).slice(0, 500),
+      });
+    } catch (err) {
+      res.status(500).json({ error: err instanceof Error ? err.message : "git selhal.", code: "git_failed" });
+    }
+  });
+
   // Neznama /api cesta nesmi propadnout do SPA fallbacku: klient by dostal HTML
   // a spadl na JSON.parse. Proto tvrdy JSON 404 jeste pred statickym obsahem.
   app.use("/api", (_req, res) => {

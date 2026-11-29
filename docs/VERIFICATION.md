@@ -68,6 +68,31 @@ s viewportem 438×676 (telefon na výšku) a simulovaným 760×360 (telefon na �
   bez ní APK míří na `http://127.0.0.1:3000` v Termuxu (cleartext na loopback povolen
   v `network_security_config.xml`).
 
+## Reálný build a reálný zápis (2026-11-29, druhé kolo)
+
+Nahrazeno simulaci:
+
+| Co | Dřív | Teď | Důkaz |
+|---|---|---|---|
+| `npm run lint/build` v terminálu | natvrdo „✓ built“ | skutečný `npm run <skript>` na backendu | W09: `> vega2@2.0.0 lint` … `✓ lint hotov za 10526 ms`; API test: build exit 0 za 37,5 s |
+| Přijetí diff hunk (W08 „Přijmout“) | jen React state | zápis na disk (`PUT /api/workspace/file`) | notice „Zapsáno na disk: src/agent/worker.ts (411 B)“, soubor na disku, log `[workspace] write` |
+| AI patch (`applyAgentRefactorPatch`) | jen state | zápis na disk, fallback do `.vega2-sandbox/` | kód + API test zápisu/čtení |
+
+Nové API (`server.ts`): `GET /api/workspace/list|file|status`, `PUT /api/workspace/file`,
+`POST /api/workspace/build` (allowlist build/lint/test/typecheck, timeout 180 s, reálné
+stdout/stderr/exitCode). Cesty se resolvují proti kořeni repa; `..`, absolutní cesty,
+UNC, `.git`, `.ssh` a řídicí znaky jsou odmítnuté (testy: `src/lib/workspaceFs.test.ts`, 4/4).
+
+## Modální obrazovky
+
+| Modál | Ovládacích prvků | Výsledek |
+|---|---|---|
+| Nastavení (B05) | 66 (7 záložek, 5 témat, 7 přepínačů, 8 sliderů, export/import zálohy) | 41/47 tlačítek s měřitelnou reakcí; zbytek jsou akce bez DOM změny (IPD ±, reset kamery, kopírování do schránky) |
+| VR nastavení (B22) | 49 | záložky, optika, kalibrace IPD +0,5 reagují |
+| Drive & Sheets | 2 (zavřít, Sign in with Google) | modal se otevře; bez OAuth nelze dál ověřit |
+| Průvodce gesty | otevře se, obsah 4 karet | tlačítka bez chyb |
+| W01 záložky | Pluginy / Paměť / Audit / Chat / Hlas | každá vykreslí obsah |
+
 ## Co ověřit nešlo (chybí hardware)
 
 - Gyroskop a `deviceorientation` (desktop bez senzoru), WebXR session (bez headsetu).
