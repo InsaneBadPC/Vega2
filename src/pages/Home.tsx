@@ -68,6 +68,7 @@ import VrCockpitCanvas, {
   type XrStatus,
 } from "@/components/VrCockpitCanvas";
 import HandTrackerOverlay from "@/components/HandTrackerOverlay";
+import StereoChrome from "@/components/StereoChrome";
 import GestureGuideModal from "@/components/GestureGuideModal";
 import VrDeskWorkspace from "@/components/VrDeskWorkspace";
 import AgentWorkflowGraph from "@/components/AgentWorkflowGraph";
@@ -3525,34 +3526,38 @@ export default function Home() {
         />
 
         <HandTrackerOverlay
-          enabled={handTrackingEnabled}
-          facingMode={handFacingMode}
-          dwellEnabled={dwellEnabled}
-          keyboardOpen={keyboardOpen}
-          onToggleFacing={() =>
-            setHandFacingMode((m) => (m === "environment" ? "user" : "environment"))
-          }
-          onToggleDwell={() => setDwellEnabled((v) => !v)}
-          onToggleKeyboard={() => setKeyboardOpen((v) => !v)}
-          onClose={() => setHandTrackingEnabled(false)}
-          onOpenGuide={() => setShowGestureGuide(true)}
-          onHandUpdate={setHandControl}
-          onPinchClick={handlePinchClick}
-          onSwipe={handleHandSwipe}
-        />
+            enabled={handTrackingEnabled}
+            facingMode={handFacingMode}
+            dwellEnabled={dwellEnabled}
+            keyboardOpen={keyboardOpen}
+            onToggleFacing={() =>
+              setHandFacingMode((m) => (m === "environment" ? "user" : "environment"))
+            }
+            onToggleDwell={() => setDwellEnabled((v) => !v)}
+            onToggleKeyboard={() => setKeyboardOpen((v) => !v)}
+            onClose={() => setHandTrackingEnabled(false)}
+            onOpenGuide={() => setShowGestureGuide(true)}
+            onHandUpdate={setHandControl}
+            onPinchClick={handlePinchClick}
+            onSwipe={handleHandSwipe}
+          />
 
-        <GestureGuideModal
-          open={showGestureGuide}
-          handTrackingEnabled={handTrackingEnabled}
-          facingMode={handFacingMode}
-          handControl={handControl}
-          onClose={() => setShowGestureGuide(false)}
-          onToggleTracking={() => setHandTrackingEnabled((v) => !v)}
-          onToggleFacing={() =>
-            setHandFacingMode((m) => (m === "environment" ? "user" : "environment"))
-          }
-        />
 
+        <StereoChrome active={vrStereo}>
+          <GestureGuideModal
+            open={showGestureGuide}
+            handTrackingEnabled={handTrackingEnabled}
+            facingMode={handFacingMode}
+            handControl={handControl}
+            onClose={() => setShowGestureGuide(false)}
+            onToggleTracking={() => setHandTrackingEnabled((v) => !v)}
+            onToggleFacing={() =>
+              setHandFacingMode((m) => (m === "environment" ? "user" : "environment"))
+            }
+          />
+        </StereoChrome>
+
+        <StereoChrome active={vrStereo}>
         {handTrackingEnabled && handControl?.active && (
           <div
             className={`hand-cursor ${handControl.pinch ? "pinching" : ""} ${pinchFlash ? "clicked" : ""}`}
@@ -3581,6 +3586,7 @@ export default function Home() {
             {hoverTargetLabel && <span className="hand-cursor-label">{hoverTargetLabel}</span>}
           </div>
         )}
+        </StereoChrome>
 
         {/* Model Loading Badge */}
         {modelStatus.state === "loading" && (
@@ -3909,231 +3915,235 @@ export default function Home() {
         )}
 
         {/* Floating VR Mode Bar in Stereo VR & 3D Scene */}
-        {is3dExplore && (
-          <div
-            className={`vr-floating-bar ${vrBarCollapsed ? "is-collapsed" : ""}`}
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="vr-floating-top-row">
-              <div className="vr-mode-switch" role="tablist" aria-label="Režim zobrazení">
-                <button
-                  type="button"
-                  onClick={() => setViewMode("hud")}
-                >
-                  <LayoutDashboard size={13} /> Kokpit (49)
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setViewMode("desk")}
-                >
-                  <Monitor size={13} /> VR Stůl
-                </button>
-                <button
-                  type="button"
-                  className={viewMode === "stereo" ? "active" : ""}
-                  onClick={enterStereoVrBox}
-                >
-                  <Glasses size={13} /> Stereo VR (L|R)
-                </button>
-                <button
-                  type="button"
-                  className={viewMode === "scene3d" ? "active" : ""}
-                  onClick={() => setViewMode("scene3d")}
-                >
-                  <Box size={13} /> 3D Scéna
-                </button>
-              </div>
-
-              <div className="vr-inline-ui-scale" data-testid="vr-inline-ui-scale" title="Velikost VR UI & Stereo HUD (75–135 %)">
-                <button
-                  type="button"
-                  onClick={() =>
-                    updateStereoCalibration({
-                      vrUiScalePct: Math.max(75, (stereoCalibration.vrUiScalePct ?? 100) - 5),
-                    })
-                  }
-                  aria-label="Zmenšit VR UI"
-                >
-                  UI−
-                </button>
-                <span className="tabular-nums">{stereoCalibration.vrUiScalePct ?? 100}%</span>
-                <button
-                  type="button"
-                  onClick={() =>
-                    updateStereoCalibration({
-                      vrUiScalePct: Math.min(135, (stereoCalibration.vrUiScalePct ?? 100) + 5),
-                    })
-                  }
-                  aria-label="Zvětšit VR UI"
-                >
-                  UI+
-                </button>
-              </div>
-
-              <button
-                type="button"
-                className="select-chip vr-collapse-chip"
-                data-testid="vr-floating-bar-toggle"
-                onClick={() => setVrBarCollapsed((c) => !c)}
-                title={vrBarCollapsed ? "Rozbalit VR ovládací lištu" : "Sbalit VR lištu pro čistý 3D výhled"}
-              >
-                {vrBarCollapsed ? "▾ Nástroje VR" : "▴ Skrýt lištu"}
-              </button>
-            </div>
-
-            {!vrBarCollapsed && (
-              <div className="vr-floating-actions">
-                {vrStereo && (
-                  <>
-                    <button
-                      type="button"
-                      className={`select-chip ${stereoContentMode === "live-hud" ? "active" : ""}`}
-                      onClick={() =>
-                        setStereoContentMode((m) => (m === "3d-model" ? "live-hud" : "3d-model"))
-                      }
-                      title="Přepnout mezi živými ukotvenými okny ve stereu L|R a 3D GLB scénou"
-                    >
-                      <Layers size={13} />{" "}
-                      {stereoContentMode === "3d-model" ? "3D Model L|R" : "Živé UI L|R"}
-                    </button>
-                    <label className="vr-inline-ipd" title="Rozteč očí (IPD)">
-                      <span>IPD {ipdMm}</span>
-                      <input
-                        type="range"
-                        min={54}
-                        max={74}
-                        value={ipdMm}
-                        onChange={(e) => setIpdMm(Number(e.target.value))}
-                      />
-                    </label>
-                    <button
-                      type="button"
-                      className={`select-chip ${gazeDwellEnabled ? "active" : ""}`}
-                      onClick={() => setGazeDwellEnabled((v) => !v)}
-                      title="Otevírat 3D panely pohledem (1,2 s) bez dotyku"
-                    >
-                      <Crosshair size={13} /> Gaze: {gazeDwellEnabled ? "ZAP" : "VYP"}
-                    </button>
-                  </>
-                )}
-                <button
-                  type="button"
-                  className={`select-chip ${gyroEnabled ? "active" : ""}`}
-                  onClick={() => void enableGyroWithPermission()}
-                  title="Zapnout/vypnout gyroskop telefonu pro rozhlížení po UI"
-                >
-                  <Smartphone size={13} /> Gyro: {gyroEnabled ? "ZAP" : "VYP"}
-                </button>
-                <button
-                  type="button"
-                  className="select-chip"
-                  onClick={() => {
-                    vrCanvasRef.current?.resetView();
-                    setStereoLookOffset({ yawDeg: 0, pitchDeg: 0 });
-                    showNotice("Střed kamery a gyroskopu vykalibrován.");
-                  }}
-                  title="Vycentrovat 3D kameru a gyroskop na střed"
-                >
-                  <RotateCcw size={13} /> Kalibrovat střed
-                </button>
-                <button
-                  type="button"
-                  className={`select-chip ${xrStatus.active ? "active" : ""}`}
-                  onClick={() =>
-                    void (xrStatus.active
-                      ? vrCanvasRef.current?.exitWebXr()
-                      : vrCanvasRef.current?.enterWebXr())
-                  }
-                >
-                  <Glasses size={13} /> WebXR
-                </button>
-                <button
-                  type="button"
-                  className={`select-chip ${handTrackingEnabled ? "active" : ""}`}
-                  onClick={() => setHandTrackingEnabled((v) => !v)}
-                >
-                  <Hand size={13} /> Ruce
-                </button>
-                <button
-                  type="button"
-                  className={`select-chip ${keyboardOpen ? "active" : ""}`}
-                  onClick={() => setKeyboardOpen((v) => !v)}
-                  title="Virtuální klávesnice ve VR s přímým psaním rukou (kamerou)"
-                  data-testid="stereo-vr-hand-keyboard-btn"
-                >
-                  <Menu size={13} /> Klávesnice (Ruce)
-                </button>
-                {vrStereo && (
+        <StereoChrome active={vrStereo}>
+            <div
+              className={`vr-floating-bar ${vrBarCollapsed ? "is-collapsed" : ""}`}
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="vr-floating-top-row">
+                <div className="vr-mode-switch" role="tablist" aria-label="Režim zobrazení">
                   <button
                     type="button"
-                    className={`select-chip ${lensProfile !== "none" ? "active" : ""}`}
-                    onClick={() => {
-                      const order: VrLensProfileId[] = ["none", "vr-box-2", "cardboard-v2", "destek-v5"];
-                      const next = order[(order.indexOf(lensProfile) + 1) % order.length];
-                      setLensProfile(next);
-                      showNotice(`Optická korekce čoček: ${VR_LENS_PROFILES[next].label}`);
-                    }}
-                    title="Přepnout profil korekce soudkového zkreslení čoček"
-                    data-testid="stereo-vr-lens-cycle-btn"
+                    onClick={() => setViewMode("hud")}
                   >
-                    <Glasses size={13} /> Optika: {VR_LENS_PROFILES[lensProfile].label}
+                    <LayoutDashboard size={13} /> Kokpit (49)
                   </button>
-                )}
+                  <button
+                    type="button"
+                    onClick={() => setViewMode("desk")}
+                  >
+                    <Monitor size={13} /> VR Stůl
+                  </button>
+                  <button
+                    type="button"
+                    className={viewMode === "stereo" ? "active" : ""}
+                    onClick={enterStereoVrBox}
+                  >
+                    <Glasses size={13} /> Stereo VR (L|R)
+                  </button>
+                  <button
+                    type="button"
+                    className={viewMode === "scene3d" ? "active" : ""}
+                    onClick={() => setViewMode("scene3d")}
+                  >
+                    <Box size={13} /> 3D Scéna
+                  </button>
+                </div>
+
+                <div className="vr-inline-ui-scale" data-testid="vr-inline-ui-scale" title="Velikost VR UI & Stereo HUD (75–135 %)">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      updateStereoCalibration({
+                        vrUiScalePct: Math.max(75, (stereoCalibration.vrUiScalePct ?? 100) - 5),
+                      })
+                    }
+                    aria-label="Zmenšit VR UI"
+                  >
+                    UI−
+                  </button>
+                  <span className="tabular-nums">{stereoCalibration.vrUiScalePct ?? 100}%</span>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      updateStereoCalibration({
+                        vrUiScalePct: Math.min(135, (stereoCalibration.vrUiScalePct ?? 100) + 5),
+                      })
+                    }
+                    aria-label="Zvětšit VR UI"
+                  >
+                    UI+
+                  </button>
+                </div>
+
                 <button
                   type="button"
-                  className={`select-chip ${vrBgMode !== "cockpit-3d" ? "active" : ""}`}
-                  onClick={() => {
-                    const order: VrBackgroundMode[] = ["cockpit-3d", "oled-black", "ar-passthrough"];
-                    const next = order[(order.indexOf(vrBgMode) + 1) % order.length];
-                    setVrBgMode(next);
-                  }}
-                  title="Přepnout pozadí VR: 3D Scéna / OLED Černá / AR Passthrough"
+                  className="select-chip vr-collapse-chip"
+                  data-testid="vr-floating-bar-toggle"
+                  onClick={() => setVrBarCollapsed((c) => !c)}
+                  title={vrBarCollapsed ? "Rozbalit VR ovládací lištu" : "Sbalit VR lištu pro čistý 3D výhled"}
                 >
-                  <Eye size={13} />{" "}
-                  {vrBgMode === "cockpit-3d"
-                    ? "3D Pozadí"
-                    : vrBgMode === "oled-black"
-                      ? "OLED Černá"
-                      : "AR Kamera"}
-                </button>
-                <button
-                  type="button"
-                  className={`select-chip ${targetedPanel === "W01" ? "active" : ""}`}
-                  onClick={() => openVegaWindow(false)}
-                  title={`Zaměřit okno asistenta ${ASSISTANT_NAME} vlevo (W01)`}
-                >
-                  <Bot size={13} /> {ASSISTANT_NAME}
-                </button>
-                <button
-                  type="button"
-                  className={`select-chip ${vega.voiceState.active ? "active" : ""}`}
-                  onClick={() => openVegaWindow(true)}
-                  title={`Hlasový rozhovor s ${ASSISTANT_NAME}`}
-                >
-                  <Mic size={13} /> Hlas
-                </button>
-                <button
-                  type="button"
-                  className={`select-chip ${isFullscreen ? "active" : ""}`}
-                  onClick={() => void toggleFullscreen()}
-                  title="Přepnout režim celé obrazovky (Fullscreen)"
-                >
-                  {isFullscreen ? <Minimize2 size={13} /> : <Maximize2 size={13} />}{" "}
-                  {isFullscreen ? "Ukončit Fullscreen" : "Celá obrazovka"}
-                </button>
-                <button
-                  type="button"
-                  className="select-chip"
-                  onClick={() => setShowGestureGuide(true)}
-                >
-                  <HelpCircle size={13} /> Gesta
+                  {vrBarCollapsed ? "▾ Nástroje VR" : "▴ Skrýt lištu"}
                 </button>
               </div>
-            )}
-          </div>
-        )}
 
-        {hudNotice && !vrStereo && <div className="hud-notice">{hudNotice}</div>}
+              {!vrBarCollapsed && (
+                <div className="vr-floating-actions">
+                  {vrStereo && (
+                    <>
+                      <button
+                        type="button"
+                        className={`select-chip ${stereoContentMode === "live-hud" ? "active" : ""}`}
+                        onClick={() =>
+                          setStereoContentMode((m) => (m === "3d-model" ? "live-hud" : "3d-model"))
+                        }
+                        title="Přepnout mezi živými ukotvenými okny ve stereu L|R a 3D GLB scénou"
+                      >
+                        <Layers size={13} />{" "}
+                        {stereoContentMode === "3d-model" ? "3D Model L|R" : "Živé UI L|R"}
+                      </button>
+                      <label className="vr-inline-ipd" title="Rozteč očí (IPD)">
+                        <span>IPD {ipdMm}</span>
+                        <input
+                          type="range"
+                          min={54}
+                          max={74}
+                          value={ipdMm}
+                          onChange={(e) => setIpdMm(Number(e.target.value))}
+                        />
+                      </label>
+                      <button
+                        type="button"
+                        className={`select-chip ${gazeDwellEnabled ? "active" : ""}`}
+                        onClick={() => setGazeDwellEnabled((v) => !v)}
+                        title="Otevírat 3D panely pohledem (1,2 s) bez dotyku"
+                      >
+                        <Crosshair size={13} /> Gaze: {gazeDwellEnabled ? "ZAP" : "VYP"}
+                      </button>
+                    </>
+                  )}
+                  <button
+                    type="button"
+                    className={`select-chip ${gyroEnabled ? "active" : ""}`}
+                    onClick={() => void enableGyroWithPermission()}
+                    title="Zapnout/vypnout gyroskop telefonu pro rozhlížení po UI"
+                  >
+                    <Smartphone size={13} /> Gyro: {gyroEnabled ? "ZAP" : "VYP"}
+                  </button>
+                  <button
+                    type="button"
+                    className="select-chip"
+                    onClick={() => {
+                      vrCanvasRef.current?.resetView();
+                      setStereoLookOffset({ yawDeg: 0, pitchDeg: 0 });
+                      showNotice("Střed kamery a gyroskopu vykalibrován.");
+                    }}
+                    title="Vycentrovat 3D kameru a gyroskop na střed"
+                  >
+                    <RotateCcw size={13} /> Kalibrovat střed
+                  </button>
+                  <button
+                    type="button"
+                    className={`select-chip ${xrStatus.active ? "active" : ""}`}
+                    onClick={() =>
+                      void (xrStatus.active
+                        ? vrCanvasRef.current?.exitWebXr()
+                        : vrCanvasRef.current?.enterWebXr())
+                    }
+                  >
+                    <Glasses size={13} /> WebXR
+                  </button>
+                  <button
+                    type="button"
+                    className={`select-chip ${handTrackingEnabled ? "active" : ""}`}
+                    onClick={() => setHandTrackingEnabled((v) => !v)}
+                  >
+                    <Hand size={13} /> Ruce
+                  </button>
+                  <button
+                    type="button"
+                    className={`select-chip ${keyboardOpen ? "active" : ""}`}
+                    onClick={() => setKeyboardOpen((v) => !v)}
+                    title="Virtuální klávesnice ve VR s přímým psaním rukou (kamerou)"
+                    data-testid="stereo-vr-hand-keyboard-btn"
+                  >
+                    <Menu size={13} /> Klávesnice (Ruce)
+                  </button>
+                  {vrStereo && (
+                    <button
+                      type="button"
+                      className={`select-chip ${lensProfile !== "none" ? "active" : ""}`}
+                      onClick={() => {
+                        const order: VrLensProfileId[] = ["none", "vr-box-2", "cardboard-v2", "destek-v5"];
+                        const next = order[(order.indexOf(lensProfile) + 1) % order.length];
+                        setLensProfile(next);
+                        showNotice(`Optická korekce čoček: ${VR_LENS_PROFILES[next].label}`);
+                      }}
+                      title="Přepnout profil korekce soudkového zkreslení čoček"
+                      data-testid="stereo-vr-lens-cycle-btn"
+                    >
+                      <Glasses size={13} /> Optika: {VR_LENS_PROFILES[lensProfile].label}
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    className={`select-chip ${vrBgMode !== "cockpit-3d" ? "active" : ""}`}
+                    onClick={() => {
+                      const order: VrBackgroundMode[] = ["cockpit-3d", "oled-black", "ar-passthrough"];
+                      const next = order[(order.indexOf(vrBgMode) + 1) % order.length];
+                      setVrBgMode(next);
+                    }}
+                    title="Přepnout pozadí VR: 3D Scéna / OLED Černá / AR Passthrough"
+                  >
+                    <Eye size={13} />{" "}
+                    {vrBgMode === "cockpit-3d"
+                      ? "3D Pozadí"
+                      : vrBgMode === "oled-black"
+                        ? "OLED Černá"
+                        : "AR Kamera"}
+                  </button>
+                  <button
+                    type="button"
+                    className={`select-chip ${targetedPanel === "W01" ? "active" : ""}`}
+                    onClick={() => openVegaWindow(false)}
+                    title={`Zaměřit okno asistenta ${ASSISTANT_NAME} vlevo (W01)`}
+                  >
+                    <Bot size={13} /> {ASSISTANT_NAME}
+                  </button>
+                  <button
+                    type="button"
+                    className={`select-chip ${vega.voiceState.active ? "active" : ""}`}
+                    onClick={() => openVegaWindow(true)}
+                    title={`Hlasový rozhovor s ${ASSISTANT_NAME}`}
+                  >
+                    <Mic size={13} /> Hlas
+                  </button>
+                  <button
+                    type="button"
+                    className={`select-chip ${isFullscreen ? "active" : ""}`}
+                    onClick={() => void toggleFullscreen()}
+                    title="Přepnout režim celé obrazovky (Fullscreen)"
+                  >
+                    {isFullscreen ? <Minimize2 size={13} /> : <Maximize2 size={13} />}{" "}
+                    {isFullscreen ? "Ukončit Fullscreen" : "Celá obrazovka"}
+                  </button>
+                  <button
+                    type="button"
+                    className="select-chip"
+                    onClick={() => setShowGestureGuide(true)}
+                  >
+                    <HelpCircle size={13} /> Gesta
+                  </button>
+                </div>
+              )}
+            </div>
+        </StereoChrome>
+
+        {hudNotice && (
+          <StereoChrome active={vrStereo}>
+            <div className="hud-notice">{hudNotice}</div>
+          </StereoChrome>
+        )}
 
         <CommandPaletteModal
           open={commandPaletteOpen}
@@ -4150,116 +4160,118 @@ export default function Home() {
           onInstall={() => void installLatestApk()}
         />
 
-        <VrSettingsModal
-          open={activeSubView === "vr-settings"}
-          initialTab={settingsTab}
-          modelStatus={modelStatus}
-          viewMode={viewMode}
-          aspect16x9={aspect16x9}
-          ipdMm={ipdMm}
-          vrFov={vrFov}
-          hudCurve={hudCurve}
-          spatialMode={spatialMode}
-          gyroEnabled={gyroEnabled}
-          xrStatus={xrStatus}
-          handTrackingEnabled={handTrackingEnabled}
-          handFacingMode={handFacingMode}
-          autoUpdateEnabled={autoUpdateEnabled}
-          githubRepo={githubRepo}
-          checkingUpdate={checkingUpdate}
-          updateCheck={updateCheck}
-          copiedCmd={copiedCmd}
-          lensProfile={lensProfile}
-          vrBgMode={vrBgMode}
-          spatialGrabEnabled={spatialGrabEnabled}
-          stereoCalibration={stereoCalibration}
-          appSettings={appSettings}
-          onUpdateAppSettings={updateAppSettings}
-          onResetAppSettings={resetAppSettingsToDefaults}
-          isFullscreen={isFullscreen}
-          onToggleFullscreen={() => void toggleFullscreen()}
-          layoutOrientation={layoutOrientation}
-          onToggleLayoutOrientation={toggleLayoutOrientation}
-          tempFahrenheit={tempFahrenheit}
-          onToggleTempUnit={() => setTempFahrenheit((f) => !f)}
-          activeProviderLabel={vega.activeProviderLabel}
-          backendMode={vega.backendMode}
-          onTestVoiceSample={vega.testVoiceSample}
-          voiceToTermux={voiceToTermux}
-          onToggleVoiceToTermux={() => setVoiceToTermux((v) => !v)}
-          voiceAutoSend={voiceAutoSend}
-          onToggleVoiceAutoSend={() => setVoiceAutoSend((v) => !v)}
-          termuxCwd={termuxCwd}
-          onChangeTermuxCwd={setTermuxCwd}
-          terminalShell={terminalShell}
-          onCycleTerminalShell={cycleShell}
-          agentCliMap={agentCliMap}
-          onChangeAgentCli={(agentId, template) =>
-            setAgentCliMap((prev) => ({ ...prev, [agentId]: template }))
-          }
-          onRemoveAgentCli={(agentId) => {
-            if (agentId === "B08" || agentId === "B09" || agentId === "B10") return;
-            setAgentCliMap((prev) => {
-              const next = { ...prev };
-              delete next[agentId];
-              return next;
-            });
-            showNotice(`Vlastní CLI agent ${agentId} odebrán`);
-          }}
-          probingCli={probingCli}
-          onCheckCliConnections={() => void runCliConnectionCheck()}
-          collabMode={collabMode}
-          onToggleCollabMode={() => setCollabMode((v) => !v)}
-          autoFixLoopEnabled={autoFixLoopEnabled}
-          onToggleAutoFixLoop={() => setAutoFixLoopEnabled((v) => !v)}
-          workspaceStats={{
-            filesCount: files.length,
-            sessionsCount: sessions.length,
-            vectorChunksCount: vega.vectorChunks.length,
-            auditCount: vega.auditLog.length,
-          }}
-          onExportBackup={exportWorkspaceBackup}
-          onImportBackupClick={() => backupFileInputRef.current?.click()}
-          onClearVegaChat={vega.clearMessages}
-          onClearTerminal={() => setTerminal([`> Terminál vymazán (${terminalShell})`])}
-          onClose={() => setActiveSubView(null)}
-          onSelectViewMode={setViewMode}
-          onEnterStereoVr={enterStereoVrBox}
-          onToggleAspect16x9={() => setAspect16x9((v) => !v)}
-          onChangeIpdMm={setIpdMm}
-          onChangeVrFov={setVrFov}
-          onChangeHudCurve={setHudCurve}
-          onToggleSpatialMode={() => setSpatialMode((v) => !v)}
-          onToggleGyro={() => void enableGyroWithPermission()}
-          onToggleWebXr={() =>
-            void (xrStatus.active
-              ? vrCanvasRef.current?.exitWebXr()
-              : vrCanvasRef.current?.enterWebXr())
-          }
-          onToggleHandTracking={() => setHandTrackingEnabled((v) => !v)}
-          onToggleHandFacing={() =>
-            setHandFacingMode((m) => (m === "environment" ? "user" : "environment"))
-          }
-          onOpenGestureGuide={() => setShowGestureGuide(true)}
-          onResetCameraView={() => {
-            vrCanvasRef.current?.resetView();
-            setStereoLookOffset({ yawDeg: 0, pitchDeg: 0 });
-          }}
-          onToggleAutoUpdate={() => setAutoUpdateEnabled((v) => !v)}
-          onChangeGithubRepo={setGithubRepo}
-          onCheckUpdate={() => void runUpdateCheck(true)}
-          onInstallLatestApk={() => void installLatestApk()}
-          onCopyApkCommands={copyApkCommands}
-          onChangeLensProfile={setLensProfile}
-          onChangeVrBgMode={setVrBgMode}
-          onToggleSpatialGrab={() => setSpatialGrabEnabled((v) => !v)}
-          onChangeStereoCalibration={updateStereoCalibration}
-          onResetStereoCalibration={() => {
-            setStereoCalibration(DEFAULT_STEREO_CALIBRATION);
-            showNotice("Kalibrace Stereo VR čoček a rozteče očí resetována na výchozí hodnoty.");
-          }}
-          onResetPanelOffsets={resetAllPanelOffsets}
-        />
+        <StereoChrome active={vrStereo}>
+          <VrSettingsModal
+            open={activeSubView === "vr-settings"}
+            initialTab={settingsTab}
+            modelStatus={modelStatus}
+            viewMode={viewMode}
+            aspect16x9={aspect16x9}
+            ipdMm={ipdMm}
+            vrFov={vrFov}
+            hudCurve={hudCurve}
+            spatialMode={spatialMode}
+            gyroEnabled={gyroEnabled}
+            xrStatus={xrStatus}
+            handTrackingEnabled={handTrackingEnabled}
+            handFacingMode={handFacingMode}
+            autoUpdateEnabled={autoUpdateEnabled}
+            githubRepo={githubRepo}
+            checkingUpdate={checkingUpdate}
+            updateCheck={updateCheck}
+            copiedCmd={copiedCmd}
+            lensProfile={lensProfile}
+            vrBgMode={vrBgMode}
+            spatialGrabEnabled={spatialGrabEnabled}
+            stereoCalibration={stereoCalibration}
+            appSettings={appSettings}
+            onUpdateAppSettings={updateAppSettings}
+            onResetAppSettings={resetAppSettingsToDefaults}
+            isFullscreen={isFullscreen}
+            onToggleFullscreen={() => void toggleFullscreen()}
+            layoutOrientation={layoutOrientation}
+            onToggleLayoutOrientation={toggleLayoutOrientation}
+            tempFahrenheit={tempFahrenheit}
+            onToggleTempUnit={() => setTempFahrenheit((f) => !f)}
+            activeProviderLabel={vega.activeProviderLabel}
+            backendMode={vega.backendMode}
+            onTestVoiceSample={vega.testVoiceSample}
+            voiceToTermux={voiceToTermux}
+            onToggleVoiceToTermux={() => setVoiceToTermux((v) => !v)}
+            voiceAutoSend={voiceAutoSend}
+            onToggleVoiceAutoSend={() => setVoiceAutoSend((v) => !v)}
+            termuxCwd={termuxCwd}
+            onChangeTermuxCwd={setTermuxCwd}
+            terminalShell={terminalShell}
+            onCycleTerminalShell={cycleShell}
+            agentCliMap={agentCliMap}
+            onChangeAgentCli={(agentId, template) =>
+              setAgentCliMap((prev) => ({ ...prev, [agentId]: template }))
+            }
+            onRemoveAgentCli={(agentId) => {
+              if (agentId === "B08" || agentId === "B09" || agentId === "B10") return;
+              setAgentCliMap((prev) => {
+                const next = { ...prev };
+                delete next[agentId];
+                return next;
+              });
+              showNotice(`Vlastní CLI agent ${agentId} odebrán`);
+            }}
+            probingCli={probingCli}
+            onCheckCliConnections={() => void runCliConnectionCheck()}
+            collabMode={collabMode}
+            onToggleCollabMode={() => setCollabMode((v) => !v)}
+            autoFixLoopEnabled={autoFixLoopEnabled}
+            onToggleAutoFixLoop={() => setAutoFixLoopEnabled((v) => !v)}
+            workspaceStats={{
+              filesCount: files.length,
+              sessionsCount: sessions.length,
+              vectorChunksCount: vega.vectorChunks.length,
+              auditCount: vega.auditLog.length,
+            }}
+            onExportBackup={exportWorkspaceBackup}
+            onImportBackupClick={() => backupFileInputRef.current?.click()}
+            onClearVegaChat={vega.clearMessages}
+            onClearTerminal={() => setTerminal([`> Terminál vymazán (${terminalShell})`])}
+            onClose={() => setActiveSubView(null)}
+            onSelectViewMode={setViewMode}
+            onEnterStereoVr={enterStereoVrBox}
+            onToggleAspect16x9={() => setAspect16x9((v) => !v)}
+            onChangeIpdMm={setIpdMm}
+            onChangeVrFov={setVrFov}
+            onChangeHudCurve={setHudCurve}
+            onToggleSpatialMode={() => setSpatialMode((v) => !v)}
+            onToggleGyro={() => void enableGyroWithPermission()}
+            onToggleWebXr={() =>
+              void (xrStatus.active
+                ? vrCanvasRef.current?.exitWebXr()
+                : vrCanvasRef.current?.enterWebXr())
+            }
+            onToggleHandTracking={() => setHandTrackingEnabled((v) => !v)}
+            onToggleHandFacing={() =>
+              setHandFacingMode((m) => (m === "environment" ? "user" : "environment"))
+            }
+            onOpenGestureGuide={() => setShowGestureGuide(true)}
+            onResetCameraView={() => {
+              vrCanvasRef.current?.resetView();
+              setStereoLookOffset({ yawDeg: 0, pitchDeg: 0 });
+            }}
+            onToggleAutoUpdate={() => setAutoUpdateEnabled((v) => !v)}
+            onChangeGithubRepo={setGithubRepo}
+            onCheckUpdate={() => void runUpdateCheck(true)}
+            onInstallLatestApk={() => void installLatestApk()}
+            onCopyApkCommands={copyApkCommands}
+            onChangeLensProfile={setLensProfile}
+            onChangeVrBgMode={setVrBgMode}
+            onToggleSpatialGrab={() => setSpatialGrabEnabled((v) => !v)}
+            onChangeStereoCalibration={updateStereoCalibration}
+            onResetStereoCalibration={() => {
+              setStereoCalibration(DEFAULT_STEREO_CALIBRATION);
+              showNotice("Kalibrace Stereo VR čoček a rozteče očí resetována na výchozí hodnoty.");
+            }}
+            onResetPanelOffsets={resetAllPanelOffsets}
+          />
+        </StereoChrome>
 
         <AgentOsWorkspace
           open={agentOsOpen}
@@ -4289,37 +4301,39 @@ export default function Home() {
           }}
         />
 
-        <GoogleDriveCloudModal
-          open={googleDriveOpen}
-          workspaceFiles={files}
-          onClose={() => setGoogleDriveOpen(false)}
-          onNotice={showNotice}
-          onImportFileToWorkspace={(path, content) => {
-            setFiles((prev) => {
-              const exists = prev.some((f) => f.path === path);
-              if (exists) {
-                return prev.map((f) =>
-                  f.path === path ? { ...f, content, modified: true } : f
-                );
-              }
-              return [
-                ...prev,
-                {
-                  path,
-                  language: path.endsWith(".ts") || path.endsWith(".tsx")
-                    ? "typescript"
-                    : path.endsWith(".json")
-                      ? "json"
-                      : "markdown",
-                  content,
-                  originalContent: content,
-                  modified: false,
-                },
-              ];
-            });
-            setSelectedFilePath(path);
-          }}
-        />
+        <StereoChrome active={vrStereo}>
+          <GoogleDriveCloudModal
+            open={googleDriveOpen}
+            workspaceFiles={files}
+            onClose={() => setGoogleDriveOpen(false)}
+            onNotice={showNotice}
+            onImportFileToWorkspace={(path, content) => {
+              setFiles((prev) => {
+                const exists = prev.some((f) => f.path === path);
+                if (exists) {
+                  return prev.map((f) =>
+                    f.path === path ? { ...f, content, modified: true } : f
+                  );
+                }
+                return [
+                  ...prev,
+                  {
+                    path,
+                    language: path.endsWith(".ts") || path.endsWith(".tsx")
+                      ? "typescript"
+                      : path.endsWith(".json")
+                        ? "json"
+                        : "markdown",
+                    content,
+                    originalContent: content,
+                    modified: false,
+                  },
+                ];
+              });
+              setSelectedFilePath(path);
+            }}
+          />
+        </StereoChrome>
 
         {/* Proportional 1440x810 VR Desk Mode */}
         {viewMode === "desk" && (
@@ -6446,29 +6460,31 @@ export default function Home() {
           </div>
         )}
 
-        <VirtualKeyboardDock
-          open={keyboardOpen}
-          handTrackingEnabled={handTrackingEnabled}
-          handControl={handControl}
-          stereoMode={vrStereo}
-          shiftActive={shiftActive}
-          activeTarget={activeKeyboardTarget}
-          previewText={
-            activeKeyboardTarget === "termux"
-              ? termuxCommand
-              : activeKeyboardTarget === "terminal"
-                ? terminalCommand
-                : draft
-          }
-          onSelectTarget={(key) => {
-            setKeyboardTarget(key);
-            if (key === "termux") setWorkspaceMode("termux");
-            if (key === "chat") setWorkspaceMode("chat");
-          }}
-          onClose={() => setKeyboardOpen(false)}
-          onPressKey={pressKey}
-          onToggleHandTracking={() => setHandTrackingEnabled((v) => !v)}
-        />
+        <StereoChrome active={vrStereo}>
+          <VirtualKeyboardDock
+            open={keyboardOpen}
+            handTrackingEnabled={handTrackingEnabled}
+            handControl={handControl}
+            stereoMode={vrStereo}
+            shiftActive={shiftActive}
+            activeTarget={activeKeyboardTarget}
+            previewText={
+              activeKeyboardTarget === "termux"
+                ? termuxCommand
+                : activeKeyboardTarget === "terminal"
+                  ? terminalCommand
+                  : draft
+            }
+            onSelectTarget={(key) => {
+              setKeyboardTarget(key);
+              if (key === "termux") setWorkspaceMode("termux");
+              if (key === "chat") setWorkspaceMode("chat");
+            }}
+            onClose={() => setKeyboardOpen(false)}
+            onPressKey={pressKey}
+            onToggleHandTracking={() => setHandTrackingEnabled((v) => !v)}
+          />
+        </StereoChrome>
       </div>
     </div>
   );

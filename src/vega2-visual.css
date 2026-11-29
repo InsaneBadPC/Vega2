@@ -257,3 +257,107 @@ button[disabled] {
 ::-webkit-scrollbar-thumb:hover {
   background: rgba(120, 232, 255, 0.55);
 }
+
+/* ==========================================================================
+   Stereoskopický chrome: ve VR se celé 2D UI kreslí dvakrát, jednou pro každé
+   oko, každá kopie v polovině displeje. Bez toho vidí každé oko jinou část
+   jedné široké vrstvy (lišta, modaly, klávesnice) a UI je nepoužitelné.
+   ========================================================================== */
+
+.v2-stereo-chrome {
+  position: fixed;
+  inset: 0;
+  z-index: 45;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  pointer-events: none;
+}
+
+.v2-eye {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+/* Posun očí: rovina UI v cca 1,5 m (jemné, ne agresivní) */
+.v2-eye-left > * {
+  transform: translateX(var(--v2-eye-shift, 0px));
+}
+
+.v2-eye-right > * {
+  transform: translateX(var(--v2-eye-shift, 0px));
+}
+
+/* Overlaye, které jsou jinak fixed přes celou obrazovku, musí zůstat v oku. */
+.v2-eye .gesture-modal-backdrop,
+.v2-eye .hand-cursor,
+.v2-eye .hand-pip,
+.v2-eye .keyboard-dock,
+.v2-eye .hud-notice,
+.v2-eye .vr-settings-backdrop,
+.v2-eye .ota-popup,
+.v2-eye .command-palette-backdrop {
+  position: absolute;
+}
+
+.v2-eye .hand-cursor {
+  position: absolute;
+}
+
+.v2-eye .vr-floating-bar {
+  position: absolute;
+  left: 50%;
+}
+
+.v2-eye .vr-settings-card,
+.v2-eye .gesture-modal {
+  max-height: calc(100dvh - 16px);
+}
+
+/* Interakce: klikací jsou jen skutečné ovládací prvky, zbytek propouští dotyk
+   na plátno (drag hlavy ve stereo režimu). */
+.v2-stereo-chrome button,
+.v2-stereo-chrome input,
+.v2-stereo-chrome select,
+.v2-stereo-chrome textarea,
+.v2-stereo-chrome a,
+.v2-stereo-chrome .vr-settings-card,
+.v2-stereo-chrome .gesture-modal,
+.v2-stereo-chrome .keyboard-dock,
+.v2-stereo-chrome .hand-pip,
+.v2-stereo-chrome .hud-notice {
+  pointer-events: auto;
+}
+
+/* Lišta a modaly v každém oku: vejdou se do poloviny, ničím nepřetékají. */
+.v2-eye .vr-floating-bar {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(94%, 520px);
+  max-width: min(94%, 520px);
+}
+
+.v2-eye .vr-floating-top-row,
+.v2-eye .vr-floating-actions {
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 4px;
+  width: 100%;
+}
+
+.v2-eye .vr-settings-card,
+.v2-eye .gesture-modal {
+  width: min(94%, 600px);
+  max-width: min(94%, 600px);
+  margin: 0 auto;
+}
+
+.v2-eye .keyboard-dock {
+  width: min(94%, 620px);
+  max-width: min(94%, 620px);
+  left: 50%;
+  transform: translateX(-50%);
+}
