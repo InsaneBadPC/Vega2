@@ -32,7 +32,7 @@ test("parseGitHubReleaseApk extracts .apk asset metadata", () => {
     assets: [
       { name: "checksums.txt", browser_download_url: "https://example.com/c.txt", size: 120 },
       {
-        name: "vega2-v1.0.9.apk",
+        name: "insane-ai-agent-vr-v1.0.9.apk",
         browser_download_url: "https://example.com/app.apk",
         size: 18_400_000,
       },
@@ -40,7 +40,7 @@ test("parseGitHubReleaseApk extracts .apk asset metadata", () => {
   });
   assert.ok(parsed);
   assert.equal(parsed.version, "1.0.9");
-  assert.equal(parsed.apkName, "vega2-v1.0.9.apk");
+  assert.equal(parsed.apkName, "insane-ai-agent-vr-v1.0.9.apk");
   assert.equal(parsed.apkUrl, "https://example.com/app.apk");
 });
 
@@ -55,9 +55,9 @@ test("checkForGitHubApkUpdate detects newer APK build from GitHub Releases API",
         html_url: "https://github.com/insanebad/agent-vr/releases/tag/v1.0.15",
         assets: [
           {
-            name: "vega2-1.0.15.apk",
+            name: "insane-ai-agent-vr-1.0.15.apk",
             browser_download_url:
-              "https://github.com/insanebad/agent-vr/releases/download/v1.0.15/vega2-1.0.15.apk",
+              "https://github.com/insanebad/agent-vr/releases/download/v1.0.15/insane-ai-agent-vr-1.0.15.apk",
             size: 15_200_000,
           },
         ],

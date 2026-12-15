@@ -1,6 +1,6 @@
 # Implementace specifikace vestavěného AI asistenta (Vega)
 
-Tento dokument mapuje požadavky ze souboru `specifikace-asistenta.md` na konkrétní moduly a chování vestavěného asistenta **Vega** v kompaktním levém panelu **W01** aplikace **Vega2**.
+Tento dokument mapuje požadavky ze souboru `specifikace-asistenta.md` na konkrétní moduly a chování vestavěného asistenta **Vega** v kompaktním levém panelu **W01** aplikace **Insane AI Agent VR**.
 
 ## 1. Neutrální registr nástrojů a dynamický routing
 - **Modul:** `src/lib/assistantToolRegistry.ts`

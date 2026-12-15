@@ -1,5 +1,6 @@
 import type { DiffLine, FileDiff } from "./workspaceStore";
 import { isAllowedBuildScript, runWorkspaceBuild } from "./workspaceFs";
+import { ENABLE_CLOUD_TERMUX_FALLBACK } from "./powerFeatures";
 import {
   detectScriptInterpreter,
   sanitizeScriptPath,
@@ -356,8 +357,15 @@ export function parseUnifiedDiff(rawDiff: string): FileDiff[] {
 }
 
 const STORAGE_KEY_TERMUX_HTTP_BRIDGE = "insane-vr-termux-http-bridge-v1";
-// Prikazy uzivatele nesmi odchazet na cizi server. Verejny Cloud Run fallback byl
-// odstranen; zustava lokalni bridge (127.0.0.1:8765) a nas backend /api/termux.
+
+// Volitelný cloud Termux fallback (pouze když je nastaven TERMUX_CLOUD_FALLBACK_URL env).
+// Původní hardcoded veřejný endpoint z Vega repo je nahrazen konfigurovatelnou hodnotou,
+// aby příkazy neodcházely na cizí server bez vědomí uživatele.
+const CLOUD_FALLBACK_TERMUX_URL =
+  (typeof import.meta !== "undefined" && import.meta.env?.TERMUX_CLOUD_FALLBACK_URL) ||
+  (typeof localStorage !== "undefined"
+    ? (localStorage.getItem("termux_cloud_fallback_url") || "")
+    : "");
 
 export const TERMUX_ALLOW_EXTERNAL_ONELINER =
   'mkdir -p ~/.termux && grep -q "^allow-external-apps=true" ~/.termux/termux.properties 2>/dev/null || echo "allow-external-apps=true" >> ~/.termux/termux.properties && termux-reload-settings && pkg install -y git nodejs python';
@@ -419,6 +427,7 @@ export async function testTermuxHttpBridge(
   } catch (err) {
     // Try built-in server Termux runtime bridge (/api/termux or cloud backend) if localhost:8765 is unreachable
     const fallbacks = ["/api/termux"];
+    if (CLOUD_FALLBACK_TERMUX_URL && ENABLE_CLOUD_TERMUX_FALLBACK) fallbacks.push(CLOUD_FALLBACK_TERMUX_URL);
     for (const fb of fallbacks) {
       if (clean === fb) continue;
       try {
@@ -589,15 +598,23 @@ export async function runTermuxCommand(
       return loopbackRes;
     }
 
-    // Zadny cloud fallback: prikazy zustavaji na zarizeni nebo na vlastnim backendu.
+    // Volitelný cloud Termux fallback (když je nastaven TERMUX_CLOUD_FALLBACK_URL).
+    if (CLOUD_FALLBACK_TERMUX_URL && ENABLE_CLOUD_TERMUX_FALLBACK) {
+      const cloudRes = await tryHttpExecBridge(CLOUD_FALLBACK_TERMUX_URL, command, cwd, normalizedShell, 6000);
+      if (cloudRes) {
+        return cloudRes;
+      }
+    }
   }
 
   // 3. Web / Server Termux Linux Runtime (/api/termux or configured bridge)
   const candidateUrls = [
     savedHttpBridge || (typeof window !== "undefined" ? "/api/termux" : ""),
-  ].filter(Boolean);
+  ];
+  if (CLOUD_FALLBACK_TERMUX_URL && ENABLE_CLOUD_TERMUX_FALLBACK) candidateUrls.push(CLOUD_FALLBACK_TERMUX_URL);
+  const filteredUrls = candidateUrls.filter(Boolean);
 
-  for (const url of candidateUrls) {
+  for (const url of filteredUrls) {
     const res = await tryHttpExecBridge(url, command, cwd, normalizedShell, timeoutMs);
     if (res) return res;
   }

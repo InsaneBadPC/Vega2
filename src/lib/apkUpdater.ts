@@ -1,5 +1,5 @@
-export const APP_VERSION = "2.0.0";
-export const DEFAULT_GITHUB_REPO = "InsaneBadPC/Vega2";
+export const APP_VERSION = "1.0.0";
+export const DEFAULT_GITHUB_REPO = "InsaneBadPC/Vega";
 
 export type ApkReleaseInfo = {
   tagName: string;
