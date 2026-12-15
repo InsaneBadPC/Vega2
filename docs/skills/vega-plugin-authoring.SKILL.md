@@ -1,7 +1,7 @@
 ---
 name: vega-plugin-authoring
 title: Tvorba, ověřování a instalace pluginů a CLI agentů pro Vegu
-description: Kompletní metodika a schéma pro vytváření, bezpečnostní kontrolu, smoke-testování a instalaci všech 5 typů dynamických pluginů (script, package, shell, http, js) a registraci vlastních CLI agentů v aplikaci Vega2.
+description: Kompletní metodika a schéma pro vytváření, bezpečnostní kontrolu, smoke-testování a instalaci všech 5 typů dynamických pluginů (script, package, shell, http, js) a registraci vlastních CLI agentů v aplikaci Vega AI Agent VR.
 triggers:
   - plugin
   - pluginy

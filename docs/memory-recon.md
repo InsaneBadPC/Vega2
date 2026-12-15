@@ -1,12 +1,12 @@
 # Fáze 0 — Průzkum prostředí a repozitáře (Recon)
 
-Tento dokument shrnuje zjištění před implementací víceúrovňové paměti, systému skillů, plugin managementu (cesty ke skriptům) a konfigurovatelného prostředí API nástrojů v projektu **Vega2**.
+Tento dokument shrnuje zjištění před implementací víceúrovňové paměti, systému skillů, plugin managementu (cesty ke skriptům) a konfigurovatelného prostředí API nástrojů v projektu **Insane AI Agent VR**.
 
 ## 1. Jazyk, runtime a struktura projektu
 
 - **Frontend**: React 19 + TypeScript 5.8 + Vite 6 + Three.js (`src/pages/Home.tsx`, `src/components/*`, `src/hooks/*`, `src/lib/*`).
 - **Backend**: Express 5 spouštěný přes `tsx server.ts` na portu `3000` (v dev režimu s připojenými `vite.middlewares`, v produkci servíruje `dist/public`).
-- **Mobilní Android vrstva**: Capacitor (`cz.insanebadpc.vega2`) s nativním pluginem `android/java/cz/insanebadpc/vega2/TermuxBridgePlugin.java` a `TermuxResultReceiver.java`.
+- **Mobilní Android vrstva**: Capacitor (`ai.insane.agentvr`) s nativním pluginem `android/java/ai/insane/agentvr/TermuxBridgePlugin.java` a `TermuxResultReceiver.java`.
 - **AI SDK**: `@google/genai` (`^3.6.1`) volané výhradně ze serveru (`server.ts`) s hlavičkou `User-Agent: aistudio-build`.
 - **Node.js runtime**: `v22.23.2` — **obsahuje nativní vestavěný modul `node:sqlite` (`DatabaseSync`) s podporou FTS5 a BM25!** Díky tomu není nutná nativní C++ kompilace (`better-sqlite3`), což výrazně zvyšuje přenositelnost jak na Linux serveru, tak v Android Termuxu (aarch64).
 
@@ -19,7 +19,7 @@ Tento dokument shrnuje zjištění před implementací víceúrovňové paměti,
 
 ## 3. Audit Termux CLI mostu (možnost instalovat nástroje)
 
-Provedli jsme audit `android/java/cz/insanebadpc/vega2/TermuxBridgePlugin.java`, `TermuxResultReceiver.java`, `android/AndroidManifest.xml` a `src/lib/termux.ts`:
+Provedli jsme audit `android/java/ai/insane/agentvr/TermuxBridgePlugin.java`, `TermuxResultReceiver.java`, `android/AndroidManifest.xml` a `src/lib/termux.ts`:
 - `AndroidManifest.xml` správně deklaruje `<uses-permission android:name="com.termux.permission.RUN_COMMAND" />` a `<queries><package android:name="com.termux" /></queries>`.
 - `TermuxBridgePlugin.java` **nemá žádný omezující allowlist** — spouští příkazy přes `/data/data/com.termux/files/usr/bin/<shell> -lc <command>`, takže CLI agenti technicky mohou spouštět `pkg`, `apt`, `npm`, `pip`, `cargo` i skripty.
 - **Nalezené nedostatky k opravě**:

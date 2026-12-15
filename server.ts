@@ -79,11 +79,15 @@ const PORT =
 const HOST = parseCliFlag("--host") || process.env.HOST || "127.0.0.1";
 const IS_PROD = process.env.NODE_ENV === "production";
 
+// Konfigurovatelné identifikátory projektu (env přepíše výchozí "vega2").
+export const VEGA_PROJECT_ID = process.env.VEGA_PROJECT_ID ?? "vega2";
+export const VEGA_FALLBACK_HOME = process.env.VEGA_FALLBACK_HOME ?? "vega2-memory";
+
 function initMemoryService(): MemoryService {
   try {
     return new MemoryService();
   } catch (err) {
-    const fallbackHome = path.join(os.tmpdir(), "vega2-memory");
+    const fallbackHome = path.join(os.tmpdir(), VEGA_FALLBACK_HOME);
     console.warn(
       `[memory] Primary AGENT_HOME init failed (${err instanceof Error ? err.message : String(err)}); using fallback ${fallbackHome}`
     );
@@ -783,7 +787,7 @@ async function startServer() {
       const ctxBundle = memoryService.assembleTurnContext({
         userMessage: message,
         history: rawHistory,
-        projectId: "vega2",
+        projectId: VEGA_PROJECT_ID,
         agentId: "vega",
       });
 
@@ -927,7 +931,7 @@ async function startServer() {
       // Deterministic episode logging (zero LLM) + skill outcome tracking
       memoryService.logEpisode({
         sessionId: body.sessionId || "vega-cockpit",
-        projectId: "vega2",
+        projectId: VEGA_PROJECT_ID,
         agentId: "vega",
         userPrompt: message,
         assistantReply: finalReply,
@@ -944,7 +948,7 @@ async function startServer() {
           .extractFromTurn({
             userPrompt: message,
             assistantReply: finalReply,
-            projectId: "vega2",
+            projectId: VEGA_PROJECT_ID,
             agentId: "vega",
             useLlm: true,
           })
@@ -1257,6 +1261,32 @@ async function startServer() {
             execErr?.killed ? " killed=true" : ""
           }`
         );
+
+        // Volitelný cloud Termux fallback (když je nastaven TERMUX_CLOUD_FALLBACK_URL env).
+        const cloudUrl = process.env.TERMUX_CLOUD_FALLBACK_URL;
+        if (cloudUrl) {
+          try {
+            const cloudResp = await fetch(cloudUrl.replace(/\/+$/, "") + "/exec", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ command, cwd: targetDir, shell: shellBin, timeoutMs }),
+            });
+            if (cloudResp.ok) {
+              const cloudData = await cloudResp.json();
+              audit("status=cloud-fallback-ok");
+              res.json({
+                ok: Boolean(cloudData.ok),
+                stdout: String(cloudData.stdout ?? ""),
+                stderr: String(cloudData.stderr ?? ""),
+                code: typeof cloudData.code === "number" ? cloudData.code : 1,
+              });
+              return;
+            }
+          } catch {
+            /* cloud fallback unreachable -> fall through to throw */
+          }
+        }
+
         throw execError;
       }
     } catch (err: unknown) {
@@ -1266,6 +1296,7 @@ async function startServer() {
         message?: string;
         code?: number;
       };
+
       res.json({
         ok: false,
         stdout: String(execErr?.stdout ?? ""),
