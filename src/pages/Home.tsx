@@ -183,6 +183,7 @@ import {
   type VrBackgroundMode,
   type VrLensProfileId,
   type WorkspaceProjectProfile as WorkspaceProjectEntry,
+  ENABLE_VR_STEREO,
 } from "@/lib/powerFeatures";
 import { getLensOptics, parallaxPxForEye } from "@/vr/stereo";
 import { writeWorkspaceFile } from "@/lib/workspaceFs";
@@ -719,6 +720,12 @@ export default function Home() {
 
   const vrStereo = viewMode === "stereo";
   const is3dExplore = viewMode === "stereo" || viewMode === "scene3d";
+
+  // Feature flag: VR stereoskopické zobrazení lze vypnout (VEGA_VR_STEREO=0/false/off).
+  if (!ENABLE_VR_STEREO && vrStereo) {
+    setViewMode("hud");
+    console.warn("VR režim je vypnutý (VEGA_VR_STEREO=0).");
+  }
 
   // Stereo VR box: zamknout orientaci na sirku a drzet displej zapnuty (wake lock).
   useEffect(() => {

@@ -1,5 +1,6 @@
 import type { DiffLine, FileDiff } from "./workspaceStore";
 import { isAllowedBuildScript, runWorkspaceBuild } from "./workspaceFs";
+import { ENABLE_CLOUD_TERMUX_FALLBACK } from "./powerFeatures";
 import {
   detectScriptInterpreter,
   sanitizeScriptPath,
@@ -426,7 +427,7 @@ export async function testTermuxHttpBridge(
   } catch (err) {
     // Try built-in server Termux runtime bridge (/api/termux or cloud backend) if localhost:8765 is unreachable
     const fallbacks = ["/api/termux"];
-    if (CLOUD_FALLBACK_TERMUX_URL) fallbacks.push(CLOUD_FALLBACK_TERMUX_URL);
+    if (CLOUD_FALLBACK_TERMUX_URL && ENABLE_CLOUD_TERMUX_FALLBACK) fallbacks.push(CLOUD_FALLBACK_TERMUX_URL);
     for (const fb of fallbacks) {
       if (clean === fb) continue;
       try {
@@ -598,7 +599,7 @@ export async function runTermuxCommand(
     }
 
     // Volitelný cloud Termux fallback (když je nastaven TERMUX_CLOUD_FALLBACK_URL).
-    if (CLOUD_FALLBACK_TERMUX_URL) {
+    if (CLOUD_FALLBACK_TERMUX_URL && ENABLE_CLOUD_TERMUX_FALLBACK) {
       const cloudRes = await tryHttpExecBridge(CLOUD_FALLBACK_TERMUX_URL, command, cwd, normalizedShell, 6000);
       if (cloudRes) {
         return cloudRes;
@@ -610,7 +611,7 @@ export async function runTermuxCommand(
   const candidateUrls = [
     savedHttpBridge || (typeof window !== "undefined" ? "/api/termux" : ""),
   ];
-  if (CLOUD_FALLBACK_TERMUX_URL) candidateUrls.push(CLOUD_FALLBACK_TERMUX_URL);
+  if (CLOUD_FALLBACK_TERMUX_URL && ENABLE_CLOUD_TERMUX_FALLBACK) candidateUrls.push(CLOUD_FALLBACK_TERMUX_URL);
   const filteredUrls = candidateUrls.filter(Boolean);
 
   for (const url of filteredUrls) {

@@ -393,3 +393,37 @@ export function parseWorkspaceBackup(rawJson: string): VegaWorkspaceBackup | nul
     return null;
   }
 }
+
+// ---------------------------------------------------------------------------
+// Feature flagy — ovládají volitelné moduly (VR, Workspace API, Capacitor, cloud fallback).
+// Čtou se z env (server) nebo z import.meta.env / localStorage (klient).
+// Výchozí: zapnuto, pokud není explicitně vypnuto ("0", "false", "off").
+// ---------------------------------------------------------------------------
+
+function envFlagEnabled(key: string, defaultValue: boolean): boolean {
+  // Server (Node.js)
+  if (typeof process !== "undefined" && process.env) {
+    const v = process.env[key];
+    if (v !== undefined) return v !== "0" && v !== "false" && v !== "off" && v !== "";
+  }
+  // Klient (Vite / browser)
+  if (typeof import.meta !== "undefined" && (import.meta as { env?: Record<string, string> }).env) {
+    const v = (import.meta as { env?: Record<string, string> }).env![key];
+    if (v !== undefined) return v !== "0" && v !== "false" && v !== "off" && v !== "";
+  }
+  // localStorage (klient, přepsání uživatele)
+  if (typeof localStorage !== "undefined") {
+    try {
+      const v = localStorage.getItem(`vega2_feature_${key}`);
+      if (v !== null) return v !== "0" && v !== "false" && v !== "off" && v !== "";
+    } catch {
+      /* ignore */
+    }
+  }
+  return defaultValue;
+}
+
+export const ENABLE_VR_STEREO = envFlagEnabled("VEGA_VR_STEREO", true);
+export const ENABLE_WORKSPACE_API = envFlagEnabled("VEGA_WORKSPACE_API", true);
+export const ENABLE_CAPACITOR = envFlagEnabled("VEGA_CAPACITOR", true);
+export const ENABLE_CLOUD_TERMUX_FALLBACK = envFlagEnabled("VEGA_CLOUD_TERMUX_FALLBACK", false);

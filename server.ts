@@ -56,6 +56,7 @@ import {
   callFreeCloudLlm,
   getFreeCloudModelById,
 } from "./src/lib/freeCloudLlm.ts";
+import { ENABLE_WORKSPACE_API, ENABLE_CLOUD_TERMUX_FALLBACK } from "./src/lib/powerFeatures.ts";
 
 const execFileAsync = promisify(execFile);
 
@@ -1263,8 +1264,8 @@ async function startServer() {
         );
 
         // Volitelný cloud Termux fallback (když je nastaven TERMUX_CLOUD_FALLBACK_URL env).
-        const cloudUrl = process.env.TERMUX_CLOUD_FALLBACK_URL;
-        if (cloudUrl) {
+      const cloudUrl = process.env.TERMUX_CLOUD_FALLBACK_URL;
+      if (cloudUrl && ENABLE_CLOUD_TERMUX_FALLBACK) {
           try {
             const cloudResp = await fetch(cloudUrl.replace(/\/+$/, "") + "/exec", {
               method: "POST",
@@ -1309,7 +1310,13 @@ async function startServer() {
   // ---------------------------------------------------------------------------
   // Workspace API: realne souborove operace a realny build misto simulace.
   // Kazda cesta se resolvuje proti WORKSPACE_ROOT a musi v nem zustat.
+  // Feature flag: VEGA_WORKSPACE_API=0/false/off vypne celý blok endpointů.
   // ---------------------------------------------------------------------------
+  if (!ENABLE_WORKSPACE_API) {
+    app.use("/api/workspace", (_req, res) => {
+      res.status(404).json({ error: "Workspace API je vypnuté (VEGA_WORKSPACE_API=0).", code: "feature_disabled" });
+    });
+  } else {
   const WORKSPACE_ROOT = path.resolve(__dirname);
   const WORKSPACE_MAX_FILE_BYTES = 2 * 1024 * 1024;
   const WORKSPACE_ALLOWED_SCRIPTS = new Set(["build", "lint", "test", "typecheck"]);
@@ -1483,6 +1490,7 @@ async function startServer() {
       res.status(500).json({ error: err instanceof Error ? err.message : "git selhal.", code: "git_failed" });
     }
   });
+  }
 
   // Neznama /api cesta nesmi propadnout do SPA fallbacku: klient by dostal HTML
   // a spadl na JSON.parse. Proto tvrdy JSON 404 jeste pred statickym obsahem.
